@@ -23,8 +23,8 @@ const txt=(s,x,y,c,sz=20,al='left',bl='top')=>{g.font=sz+'px '+FONT;g.fillStyle=
 const rrect=(x,y,w,h,c,lw)=>{g.beginPath();g.roundRect(x,y,w,h,10);if(lw){g.lineWidth=lw;g.strokeStyle=c;g.stroke()}else{g.fillStyle=c;g.fill()}};
 
 // ---------- 入力 ----------
-const keys={},q=[];let pad={},pb=[],touch=navigator.maxTouchPoints>0,held={},pads={},tilt=0,jt=0,scene='menu',sel=1,S=null;
-const KQ={ArrowUp:['up','toggle'],ArrowDown:['down'],Enter:['ok'],Space:['ok'],KeyZ:['ok','toggle'],KeyW:['up'],KeyS:['down'],KeyR:['retry'],KeyM:['menu'],Escape:['pause'],KeyP:['pause']};
+const keys={},q=[];let pad={},pb=[],touch=navigator.maxTouchPoints>0,held={},pads={},tilt=0,jt=0,scene='menu',sel=1,S=null,help=null;
+const KQ={ArrowUp:['up','toggle'],ArrowDown:['down'],Enter:['ok'],ArrowLeft:['left'],ArrowRight:['right'],KeyH:['help'],Space:['ok'],KeyZ:['ok','toggle'],KeyW:['up'],KeyS:['down'],KeyR:['retry'],KeyM:['menu'],Escape:['pause'],KeyP:['pause']};
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.repeat)return;keys[e.code]=1;(KQ[e.code]||[]).forEach(n=>q.push(n))});
 addEventListener('keyup',e=>{keys[e.code]=0});
 const TB=[{id:'TL',x:620,y:235,w:70,h:70,t:'◀傾'},{id:'TR',x:710,y:235,w:70,h:70,t:'傾▶'},{id:'U',x:600,y:345,w:70,h:70,t:'傘'},{id:'J',x:690,y:325,w:90,h:90,t:'JUMP'}];
@@ -32,9 +32,10 @@ const PB={x:744,y:84,w:44,h:44};
 const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
 const hit=(x,y)=>TB.find(b=>x>=b.x-8&&x<b.x+b.w+8&&y>=b.y-8&&y<b.y+b.h+8);
 cv.addEventListener('pointerdown',e=>{touch=true;e.preventDefault();const[x,y]=pos(e);
- if(scene=='menu'){names.forEach((n,i)=>{if(y>=135+i*62&&y<185+i*62&&x>250&&x<550){sel=i;q.push('ok')}});return}
+ if(help!==null){if(y>=360&&y<404)q.push(x<250?'left':x>550?'right':'help');return}
+ if(scene=='menu'){if(x<145&&y<65){q.push('help');return}names.forEach((n,i)=>{if(y>=135+i*62&&y<185+i*62&&x>250&&x<550){sel=i;q.push('ok')}});return}
  if(S.over){q.push(x<W/2?'retry':'menu');return}
- if(S.paused){if(y>=210&&y<270)q.push(x<W/2?'pause':'menu');return}
+ if(S.paused){if(y>=210&&y<270)q.push(x<W/2?'pause':'menu');else if(y>=285&&y<330)q.push('help');return}
  if(x>=PB.x-8&&x<PB.x+PB.w+8&&y>=PB.y-8&&y<PB.y+PB.h+8){q.push('pause');return}
  if(x<W/2){pads[e.pointerId]={ox:x,oy:y,x,y};return}
  const b=hit(x,y);if(!b)return;
@@ -44,7 +45,7 @@ cv.addEventListener('pointermove',e=>{const d=pads[e.pointerId];if(d){const[x,y]
 ['pointerup','pointercancel','pointerleave'].forEach(n=>cv.addEventListener(n,e=>{delete held[e.pointerId];delete pads[e.pointerId]}));
 function poll(){const gp=[...(navigator.getGamepads?navigator.getGamepads():[])].find(x=>x);if(!gp){pad={};return}
  const b=i=>gp.buttons[i]&&gp.buttons[i].pressed,ed=(i,n)=>{if(b(i)&&!pb[i])q.push(n)};
- ed(3,'toggle');ed(0,'ok');ed(9,'retry');ed(9,'pause');ed(1,'menu');ed(12,'up');ed(13,'down');
+ ed(3,'toggle');ed(0,'ok');ed(9,'retry');ed(9,'pause');ed(1,'menu');ed(12,'up');ed(13,'down');ed(14,'left');ed(15,'right');
  pad={l:b(14)||gp.axes[0]<-.4,r:b(15)||gp.axes[0]>.4,j:b(0),tl:b(4)||gp.axes[2]<-.4,tr:b(5)||gp.axes[2]>.4};pb=gp.buttons.map(x=>x.pressed)}
 const inp=()=>{const P=Object.values(pads);return{l:keys.ArrowLeft||pad.l||P.some(d=>d.x-d.ox<-18),r:keys.ArrowRight||pad.r||P.some(d=>d.x-d.ox>18),j:keys.Space||pad.j||jt>0,tl:keys.KeyA||pad.tl||tilt<0,tr:keys.KeyD||pad.tr||tilt>0}};
 
@@ -58,8 +59,9 @@ const rm=(a,o)=>a.splice(a.indexOf(o),1);
 
 function step(){
  while(q.length){const e=q.shift();
+  if(help!==null){helpEv(e);continue}
   if(e=='pause'){if(S.over){scene='menu';q.length=0;return}S.paused=!S.paused;continue}
-  if(S.paused){if(e=='menu'){scene='menu';q.length=0;return}continue}
+  if(S.paused){if(e=='help'){help=0;continue}if(e=='menu'){scene='menu';q.length=0;return}continue}
   if(S.over){if(e=='retry'){newGame(S.n);return}if(e=='menu'){scene='menu';q.length=0;return}}
   else if(e=='toggle')toggleU()}
  if(S.paused)return;
@@ -169,11 +171,13 @@ function drawUI(s){
  if(touch)drawTouch(s);
  if(s.paused){g.globalAlpha=.55;rect(0,0,W,H,'#000');g.globalAlpha=1;txt('一時停止',400,130,'#fff',40,'center');
   [['つづける [Esc]',180],['やめる [M]',420]].forEach(([t,x])=>{rrect(x,210,200,56,'#fff');rrect(x,210,200,56,'#3c3c46',2);txt(t,x+100,238,'#1e1e1e',20,'center','middle')});
-  txt('「やめる」でレベル選択に戻ります',400,290,'#fff',18,'center')}
+  rrect(300,285,200,44,'#fff');rrect(300,285,200,44,'#3c3c46',2);txt(touch?'遊び方':'遊び方 [H]',400,307,'#1e1e1e',20,'center','middle');
+  txt('「やめる」でレベル選択に戻ります',400,350,'#fff',18,'center')}
  if(s.over){txt('GAME OVER',400,185-8,'#dc3c3c',48,'center');
   [['リトライ [R]',180],['レベル選択 [M]',420]].forEach(([t,x])=>{rrect(x,250,200,50,'#fff');rrect(x,250,200,50,'#3c3c46',2);txt(t,x+100,275,'#1e1e1e',20,'center','middle')})}}
 const HEIGHT=H;
-function draw(){
+function draw(){draw0();if(help!==null)drawHelp()}
+function draw0(){
  if(scene=='menu')return drawMenu();
  const s=S;rect(0,0,W,H,s.sun>0?'#b9deff':'#d2e1f0');if(s.sun>0)drawSun(s.f);
  rect(0,GY,W,H-GY,'#50a050');s.stores.forEach(t=>drawStore(t.x));
@@ -182,14 +186,45 @@ function draw(){
 function drawMenu(){
  rect(0,0,W,H,'#d2e1f0');rect(0,GY,W,H-GY,'#50a050');
  txt('弁当忘れても傘忘れるな',400,20,'#1e1e1e',48,'center');txt('Forget Lunch, but Not an Umbrella',400,78,'#3c3c46',22,'center');txt('レベルを選んでください',400,108,'#3c3c46',18,'center');
+ rrect(20,20,125,40,'#fff');rrect(20,20,125,40,'#3c3c46',2);txt(touch?'遊び方':'遊び方 [H]',82,40,'#1e1e1e',18,'center','middle');
  names.forEach((n,i)=>{const y=135+i*62,on=i==sel;rrect(250,y,300,50,on?'#fff':'#ebeef5');rrect(250,y,300,50,on?LC[n]:'#787882',on?4:2);
   txt((on?'▶ ':'')+n,400,y+25,on?LC[n]:'#787882',32,'center','middle')});
- if(qrc){g.imageSmoothingEnabled=false;g.drawImage(qrc,675-qrc.width/2,135);g.imageSmoothingEnabled=true;txt('スマホ・タブレットで読み取り',675,135+qrc.height+4,'#1e1e1e',14,'center')}
+ if(qrc){g.imageSmoothingEnabled=false;g.drawImage(qrc,675-qrc.width/2,135);g.imageSmoothingEnabled=true;txt('スマホ・タブレットで読み取り',675,135+qrc.height+3,'#1e1e1e',12,'center')}
  txt(LV[names[sel]].d,400,330,'#1e1e1e',20,'center');
  txt(touch?'タップでスタート':'[↑↓]選択  [Enter/Space]決定   PS4: 十字キー選択 ×決定',400,HEIGHT-32,'#1e1e1e',20,'center')}
 function menuStep(){while(q.length){const e=q.shift();
+ if(help!==null){helpEv(e);continue}
+ if(e=='help'){help=0;continue}
  if(e=='up')sel=(sel+names.length-1)%names.length;else if(e=='down')sel=(sel+1)%names.length;else if(e=='ok'){newGame(names[sel]);return}}}
 
+// ---------- 遊び方ポップアップ ----------
+const K=(a,b)=>touch?b:a,fp=o=>Object.assign({x:0,y:GY,walk:0,uh:MAXU,uo:false,ua:0,stress:false,heal:false,slow:0,inv:0},o);
+const HELP=[
+{t:'移動とジャンプ',bg:'#d2e1f0',s:()=>K('←→キーで移動、Spaceでジャンプ。','画面の左半分を触れて、そのまま指を左右にずらすと移動。JUMPボタンでジャンプ。')+'\n岩はジャンプでよけよう（ぶつかるとHPが減る）。水たまりを通ると足が遅くなる。',
+ sc:()=>{drawPlayer(fp({x:110,walk:1}));rrect(300,GY-38,30,38,'#644b32');g.fillStyle='#64c8ff';g.beginPath();g.ellipse(440,GY-3,38,4,0,0,7);g.fill();
+  g.globalAlpha=.45;drawPlayer(fp({x:315,y:GY-110}));g.globalAlpha=1;txt('ジャンプ!',315,GY-200,'#dc3c3c',28,'center');txt('水たまり',440,GY-40,'#3c3c46',22,'center')}},
+{t:'雨と雷',bg:'#d2e1f0',s:()=>'雲が来ると雨がHPを削る。\n'+K('Z か ↑ キーで','「傘」ボタンで')+'傘を開くと雨を防げる。\n雲が黄色く光ったら雷の合図! 横へ逃げよう（傘を開いていると大ダメージ）。',
+ sc:()=>{const d=[];for(let i=0;i<18;i++){const x=205+i*7+(i*5)%9,y=100+(i*53)%240;if(!(x>232&&x<310&&y>GY-110))d.push([x,y])}
+  drawCloud({x:270,lw:0,la:0,ch:0,d},0);drawPlayer(fp({x:270,uo:true}));drawCloud({x:90,lw:30,la:0,ch:60,d:[]},0);txt('雷の合図',90,105,'#c86e00',24,'center')}},
+{t:'強風のとき',bg:'#d2e1f0',s:()=>'風が強い間は、傘を風上（風が来る側）へ傾けないと雨を防げない。\n'+K('A（左）／D（右）キーで','「◀傾」「傾▶」ボタンで')+'傾ける。\n傾けないと傘が傷み、ゲージが0になると壊れて開けなくなる。',
+ sc:()=>{for(let i=0;i<15;i++){const x=20+i*38,y=110+(i*47)%220;if(x<95||x>235)line(x,y,x+9,y+20,'#3296ff',2)}
+  line(40,70,210,70,'#dc3c3c',7);poly([[205,52],[240,70],[205,88]],'#dc3c3c');txt('強風',60,18,'#dc3c3c',30);
+  drawPlayer(fp({x:150,uo:true,ua:-1}));txt('風上へ傾ける',150,GY-150,'#1e1e1e',22,'center');drawPlayer(fp({x:400,uh:0}));txt('壊れた傘',400,GY-150,'#dc3c3c',22,'center')}},
+{t:'弁当とコンビニ',bg:'#d2e1f0',s:()=>'弁当を取るとポイントがたまる（空中の弁当はジャンプで取る）。\nコンビニに入ると、傘が傷んでいるときだけポイントで新しい傘を買える。',
+ sc:()=>{drawStore(300);drawBento({x:105,y:GY-24,t:0});drawBento({x:195,y:GY-95,t:0});drawPlayer(fp({x:40}));txt('+1pt',119,GY-70,'#1e963c',26,'center');txt('傘が買える',375,GY-150,'#1e1e1e',24,'center')}},
+{t:'晴れでHP回復',bg:'#b9deff',s:()=>'ときどき晴れて、雲が消える。\n傘を閉じていればHPが回復する。傘を開いたままだと回復しない。\n一時停止：'+K('Esc キー','右側の「Ⅱ」ボタン')+'。',
+ sc:()=>{drawSun(Math.floor(performance.now()/16));drawPlayer(fp({x:260,heal:true}));txt('傘を閉じてHP回復',260,GY-135,'#1e963c',24,'center')}}];
+function wrapTxt(s,x,y,w,sz){g.font=sz+'px '+FONT;let l='';for(const ch of s){if(ch=='\n'||g.measureText(l+ch).width>w){txt(l,x,y,'#1e1e1e',sz);y+=sz*1.55;l=ch=='\n'?'':ch;g.font=sz+'px '+FONT}else l+=ch}txt(l,x,y,'#1e1e1e',sz)}
+function helpEv(e){if(e=='left')help=Math.max(0,help-1);else if(e=='right')help=Math.min(HELP.length-1,help+1);else if(['pause','ok','help','menu','retry'].includes(e))help=null}
+function drawHelp(){const P=HELP[help];
+ g.globalAlpha=.6;rect(0,0,W,H,'#000');g.globalAlpha=1;rrect(50,20,700,410,'#fff');rrect(50,20,700,410,'#3c3c46',3);
+ txt('遊び方  ('+(help+1)+'/'+HELP.length+')',80,34,'#787882',20);txt(P.t,80,62,'#3278dc',30);
+ g.save();g.beginPath();g.rect(80,112,290,206);g.clip();g.translate(80,112);g.scale(.5,.5);g.translate(0,-10);
+ rect(0,10,580,412,P.bg);rect(0,GY,580,40,'#50a050');P.sc();g.restore();
+ g.lineWidth=2;g.strokeStyle='#3c3c46';g.strokeRect(80,112,290,206);
+ wrapTxt(P.s(),395,116,330,18);
+ [['◀ 前へ',100,140,help>0],['閉じる',325,150,1],['次へ ▶',560,140,help<HELP.length-1]].forEach(([t,x,w,on])=>{rrect(x,360,w,44,on?'#fff':'#ebeef5');rrect(x,360,w,44,on?'#3c3c46':'#c8c8cd',2);txt(t,x+w/2,382,on?'#1e1e1e':'#aaa',20,'center','middle')});
+ if(!touch)txt('←→でページ切替 / Enter・Esc・Hで閉じる',400,408,'#787882',14,'center')}
 // 実際に見えている領域（アドレスバー等を除く）に全体が収まるように拡大縮小
 function fit(){const vv=window.visualViewport,w=vv?vv.width:innerWidth,h=vv?vv.height:innerHeight,s=Math.min(w/W,h/H);
  cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.style.left=(w-W*s)/2+'px';cv.style.top=(h-H*s)/2+'px'}
@@ -197,7 +232,7 @@ addEventListener('resize',fit);addEventListener('orientationchange',fit);if(wind
 // このページのURLからQRコードを自動生成（公開URLで開いたときだけ表示）
 let qrc=null;
 try{if(/^https?:/.test(location.protocol)&&window.qrcode){const qr=qrcode(0,'M');qr.addData(location.origin+location.pathname.replace(/index\.html$/,''));qr.make();
- const n=qr.getModuleCount(),m=Math.max(2,Math.floor(190/(n+8))),z=(n+8)*m;qrc=document.createElement('canvas');qrc.width=qrc.height=z;
+ const n=qr.getModuleCount(),m=Math.max(2,Math.floor(120/(n+8))),z=(n+8)*m;qrc=document.createElement('canvas');qrc.width=qrc.height=z;
  const x=qrc.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,z,z);x.fillStyle='#000';
  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(qr.isDark(r,k))x.fillRect((k+4)*m,(r+4)*m,m,m)}}catch(e){}
 let last=0,acc=0;const DT=1000/60;
