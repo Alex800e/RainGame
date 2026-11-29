@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>棒人間と傘</title>
 <style>html,body{margin:0;height:100%;background:#222;overflow:hidden;touch-action:none}
-canvas{position:absolute;inset:0;margin:auto;width:min(100vw,177.78vh);height:min(56.25vw,100vh);touch-action:none}</style></head>
+canvas{position:fixed;touch-action:none}</style></head>
 <body><canvas id="c" width="800" height="450"></canvas><script>
 const cv=document.getElementById('c'),g=cv.getContext('2d'),W=800,H=450,GY=H-60,MAXU=100,ST=2;
 const FONT='"Meiryo","Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif';
@@ -175,6 +175,10 @@ function drawMenu(){
 function menuStep(){while(q.length){const e=q.shift();
  if(e=='up')sel=(sel+names.length-1)%names.length;else if(e=='down')sel=(sel+1)%names.length;else if(e=='ok'){newGame(names[sel]);return}}}
 
+// 実際に見えている領域（アドレスバー等を除く）に全体が収まるように拡大縮小
+function fit(){const vv=window.visualViewport,w=vv?vv.width:innerWidth,h=vv?vv.height:innerHeight,s=Math.min(w/W,h/H);
+ cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.style.left=(w-W*s)/2+'px';cv.style.top=(h-H*s)/2+'px'}
+addEventListener('resize',fit);addEventListener('orientationchange',fit);if(window.visualViewport)visualViewport.addEventListener('resize',fit);fit();
 let last=0,acc=0;const DT=1000/60;
 function loop(t){acc+=Math.min(100,t-last);last=t;
  while(acc>=DT){poll();scene=='menu'?menuStep():step();acc-=DT}
