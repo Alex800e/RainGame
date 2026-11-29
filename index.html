@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>棒人間と傘</title>
+<title>弁当忘れても傘忘れるな / Forget Lunch, but Not an Umbrella</title>
 <style>html,body{margin:0;height:100%;background:#222;overflow:hidden;touch-action:none}
 canvas{position:fixed;touch-action:none}</style></head>
 <body><canvas id="c" width="800" height="450"></canvas><script>
@@ -179,7 +179,7 @@ function draw(){
  s.bentos.forEach(drawBento);drawPlayer(s.p);s.clouds.forEach(k=>drawCloud(k,s.wind));drawUI(s)}
 function drawMenu(){
  rect(0,0,W,H,'#d2e1f0');rect(0,GY,W,H-GY,'#50a050');
- txt('棒人間と傘',400,30,'#1e1e1e',48,'center');txt('レベルを選んでください',400,95,'#3c3c46',20,'center');
+ txt('弁当忘れても傘忘れるな',400,20,'#1e1e1e',48,'center');txt('Forget Lunch, but Not an Umbrella',400,78,'#3c3c46',22,'center');txt('レベルを選んでください',400,108,'#3c3c46',18,'center');
  names.forEach((n,i)=>{const y=135+i*62,on=i==sel;rrect(250,y,300,50,on?'#fff':'#ebeef5');rrect(250,y,300,50,on?LC[n]:'#787882',on?4:2);
   txt((on?'▶ ':'')+n,400,y+25,on?LC[n]:'#787882',32,'center','middle')});
  txt(LV[names[sel]].d,400,330,'#1e1e1e',20,'center');
