@@ -3,7 +3,9 @@
 <title>弁当忘れても傘忘れるな / Forget Lunch, but Not an Umbrella</title>
 <style>html,body{margin:0;height:100%;background:#222;overflow:hidden;touch-action:none}
 canvas{position:fixed;touch-action:none}</style></head>
-<body><canvas id="c" width="800" height="450"></canvas><script>
+<body><canvas id="c" width="800" height="450"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
 const cv=document.getElementById('c'),g=cv.getContext('2d'),W=800,H=450,GY=H-60,MAXU=100,ST=2;
 const FONT='"Meiryo","Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif';
 const LV={
@@ -182,6 +184,7 @@ function drawMenu(){
  txt('弁当忘れても傘忘れるな',400,20,'#1e1e1e',48,'center');txt('Forget Lunch, but Not an Umbrella',400,78,'#3c3c46',22,'center');txt('レベルを選んでください',400,108,'#3c3c46',18,'center');
  names.forEach((n,i)=>{const y=135+i*62,on=i==sel;rrect(250,y,300,50,on?'#fff':'#ebeef5');rrect(250,y,300,50,on?LC[n]:'#787882',on?4:2);
   txt((on?'▶ ':'')+n,400,y+25,on?LC[n]:'#787882',32,'center','middle')});
+ if(qrc){g.imageSmoothingEnabled=false;g.drawImage(qrc,675-qrc.width/2,135);g.imageSmoothingEnabled=true;txt('スマホ・タブレットで読み取り',675,135+qrc.height+4,'#1e1e1e',14,'center')}
  txt(LV[names[sel]].d,400,330,'#1e1e1e',20,'center');
  txt(touch?'タップでスタート':'[↑↓]選択  [Enter/Space]決定   PS4: 十字キー選択 ×決定',400,HEIGHT-32,'#1e1e1e',20,'center')}
 function menuStep(){while(q.length){const e=q.shift();
@@ -191,6 +194,12 @@ function menuStep(){while(q.length){const e=q.shift();
 function fit(){const vv=window.visualViewport,w=vv?vv.width:innerWidth,h=vv?vv.height:innerHeight,s=Math.min(w/W,h/H);
  cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.style.left=(w-W*s)/2+'px';cv.style.top=(h-H*s)/2+'px'}
 addEventListener('resize',fit);addEventListener('orientationchange',fit);if(window.visualViewport)visualViewport.addEventListener('resize',fit);fit();
+// このページのURLからQRコードを自動生成（公開URLで開いたときだけ表示）
+let qrc=null;
+try{if(/^https?:/.test(location.protocol)&&window.qrcode){const qr=qrcode(0,'M');qr.addData(location.origin+location.pathname.replace(/index\.html$/,''));qr.make();
+ const n=qr.getModuleCount(),m=Math.max(2,Math.floor(190/(n+8))),z=(n+8)*m;qrc=document.createElement('canvas');qrc.width=qrc.height=z;
+ const x=qrc.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,z,z);x.fillStyle='#000';
+ for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(qr.isDark(r,k))x.fillRect((k+4)*m,(r+4)*m,m,m)}}catch(e){}
 let last=0,acc=0;const DT=1000/60;
 function loop(t){acc+=Math.min(100,t-last);last=t;
  while(acc>=DT){poll();scene=='menu'?menuStep():step();acc-=DT}
