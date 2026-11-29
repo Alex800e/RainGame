@@ -21,30 +21,31 @@ const txt=(s,x,y,c,sz=20,al='left',bl='top')=>{g.font=sz+'px '+FONT;g.fillStyle=
 const rrect=(x,y,w,h,c,lw)=>{g.beginPath();g.roundRect(x,y,w,h,10);if(lw){g.lineWidth=lw;g.strokeStyle=c;g.stroke()}else{g.fillStyle=c;g.fill()}};
 
 // ---------- 入力 ----------
-const keys={},q=[];let pad={},pb=[],touch=navigator.maxTouchPoints>0,held={},tilt=0,jt=0,scene='menu',sel=1,S=null;
+const keys={},q=[];let pad={},pb=[],touch=navigator.maxTouchPoints>0,held={},pads={},tilt=0,jt=0,scene='menu',sel=1,S=null;
 const KQ={ArrowUp:['up','toggle'],ArrowDown:['down'],Enter:['ok'],Space:['ok'],KeyZ:['ok','toggle'],KeyW:['up'],KeyS:['down'],KeyR:['retry'],KeyM:['menu'],Escape:['esc']};
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.repeat)return;keys[e.code]=1;(KQ[e.code]||[]).forEach(n=>q.push(n))});
 addEventListener('keyup',e=>{keys[e.code]=0});
-const TB=[{id:'L',x:20,y:335,w:80,h:80,t:'◀'},{id:'R',x:110,y:335,w:80,h:80,t:'▶'},{id:'TL',x:620,y:235,w:70,h:70,t:'◀傾'},{id:'TR',x:710,y:235,w:70,h:70,t:'傾▶'},{id:'U',x:600,y:345,w:70,h:70,t:'傘'},{id:'J',x:690,y:325,w:90,h:90,t:'JUMP'}];
+const TB=[{id:'TL',x:620,y:235,w:70,h:70,t:'◀傾'},{id:'TR',x:710,y:235,w:70,h:70,t:'傾▶'},{id:'U',x:600,y:345,w:70,h:70,t:'傘'},{id:'J',x:690,y:325,w:90,h:90,t:'JUMP'}];
 const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
 const hit=(x,y)=>TB.find(b=>x>=b.x-8&&x<b.x+b.w+8&&y>=b.y-8&&y<b.y+b.h+8);
 cv.addEventListener('pointerdown',e=>{touch=true;e.preventDefault();const[x,y]=pos(e);
  if(scene=='menu'){names.forEach((n,i)=>{if(y>=135+i*62&&y<185+i*62&&x>250&&x<550){sel=i;q.push('ok')}});return}
  if(S.over){q.push(x<W/2?'retry':'menu');return}
+ if(x<W/2){pads[e.pointerId]={ox:x,oy:y,x,y};return}
  const b=hit(x,y);if(!b)return;
  if(b.id=='L'||b.id=='R')held[e.pointerId]=b.id;else if(b.id=='J')jt=8;else if(b.id=='U')q.push('toggle');
  else{const v=b.id=='TL'?-1:1;tilt=tilt==v?0:v}});
-cv.addEventListener('pointermove',e=>{if(held[e.pointerId]){const b=hit(...pos(e));if(b&&(b.id=='L'||b.id=='R'))held[e.pointerId]=b.id;else delete held[e.pointerId]}});
-['pointerup','pointercancel','pointerleave'].forEach(n=>cv.addEventListener(n,e=>{delete held[e.pointerId]}));
+cv.addEventListener('pointermove',e=>{const d=pads[e.pointerId];if(d){const[x,y]=pos(e);d.x=x;d.y=y}});
+['pointerup','pointercancel','pointerleave'].forEach(n=>cv.addEventListener(n,e=>{delete held[e.pointerId];delete pads[e.pointerId]}));
 function poll(){const gp=[...(navigator.getGamepads?navigator.getGamepads():[])].find(x=>x);if(!gp){pad={};return}
  const b=i=>gp.buttons[i]&&gp.buttons[i].pressed,ed=(i,n)=>{if(b(i)&&!pb[i])q.push(n)};
  ed(3,'toggle');ed(0,'ok');ed(9,'retry');ed(1,'menu');ed(12,'up');ed(13,'down');
  pad={l:b(14)||gp.axes[0]<-.4,r:b(15)||gp.axes[0]>.4,j:b(0),tl:b(4)||gp.axes[2]<-.4,tr:b(5)||gp.axes[2]>.4};pb=gp.buttons.map(x=>x.pressed)}
-const inp=()=>{const h=Object.values(held);return{l:keys.ArrowLeft||pad.l||h.includes('L'),r:keys.ArrowRight||pad.r||h.includes('R'),j:keys.Space||pad.j||jt>0,tl:keys.KeyA||pad.tl||tilt<0,tr:keys.KeyD||pad.tr||tilt>0}};
+const inp=()=>{const P=Object.values(pads);return{l:keys.ArrowLeft||pad.l||P.some(d=>d.x-d.ox<-18),r:keys.ArrowRight||pad.r||P.some(d=>d.x-d.ox>18),j:keys.Space||pad.j||jt>0,tl:keys.KeyA||pad.tl||tilt<0,tr:keys.KeyD||pad.tr||tilt>0}};
 
 // ---------- ゲーム ----------
 function newGame(n){const c=LV[n];tilt=0;S={c,n,over:false,f:0,dist:0,pts:0,wind:0,wt:0,nw:pick(c.wc),cs:90,os:80,bs:150,ss:480,sw:RR(c.sw),sun:0,nt:'',nn:0,
- clouds:[],obs:[],stores:[],bentos:[],p:{x:150,y:GY,vy:0,jump:false,uo:false,ua:0,uh:MAXU,stress:false,broke:false,heal:false,hp:100,walk:0,slow:0,inv:0}};scene='play'}
+ clouds:[],obs:[],stores:[],bentos:[],p:{x:150,y:GY,vy:0,jump:false,uo:false,ua:0,uh:MAXU,stress:false,broke:false,heal:false,hp:100,walk:0,slow:0,inv:0}};scene='play';if(touch)notice('画面の左半分をタッチして左右に動かす',180)}
 const notice=(t,n=120)=>{S.nt=t;S.nn=n};
 function toggleU(){const p=S.p;if(p.uh<=0){notice('傘が壊れている! コンビニで新しい傘を買おう');return}p.uo=!p.uo;if(!p.uo)tilt=0}
 const canBlock=(p,w)=>!p.uo?false:w>=ST?p.ua==-1:w<=-ST?p.ua==1:true;
@@ -140,7 +141,9 @@ function drawSun(f){for(let i=0;i<12;i++){const a=(i*30+f*.6)*Math.PI/180;line(4
 function drawTouch(s){
  TB.forEach(b=>{const on=(b.id=='TL'&&tilt<0)||(b.id=='TR'&&tilt>0)||Object.values(held).includes(b.id)||(b.id=='U'&&s.p.uo);
   g.globalAlpha=on?.75:.4;rrect(b.x,b.y,b.w,b.h,on?'#ffffff':'#3c3c46');g.globalAlpha=.85;rrect(b.x,b.y,b.w,b.h,'#fff',2);
-  txt(b.t,b.x+b.w/2,b.y+b.h/2,on?'#1e1e1e':'#fff',b.id=='J'?22:b.t.length>1?20:30,'center','middle')});g.globalAlpha=1}
+  txt(b.t,b.x+b.w/2,b.y+b.h/2,on?'#1e1e1e':'#fff',b.id=='J'?22:b.t.length>1?20:30,'center','middle')});
+ Object.values(pads).forEach(d=>{const k=Math.max(-45,Math.min(45,d.x-d.ox));g.globalAlpha=.3;circ(d.ox,d.oy,60,'#3c3c46');g.globalAlpha=.8;circ(d.ox,d.oy,60,'#fff',2);
+  txt('◀',d.ox-42,d.oy,'#fff',26,'center','middle');txt('▶',d.ox+42,d.oy,'#fff',26,'center','middle');g.globalAlpha=.85;circ(d.ox+k,d.oy,24,'#fff')});g.globalAlpha=1}
 function drawUI(s){
  const p=s.p,c=s.c,w=s.wind,strong=Math.abs(w)>=ST;
  txt('HP: '+Math.ceil(p.hp),20,15,p.hp<=30?'#dc3c3c':'#1e1e1e');txt('距離: '+Math.floor(s.dist)+'m',20,42,'#1e1e1e');
