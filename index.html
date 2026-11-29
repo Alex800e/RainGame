@@ -33,7 +33,7 @@ const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.w
 const hit=(x,y)=>TB.find(b=>x>=b.x-8&&x<b.x+b.w+8&&y>=b.y-8&&y<b.y+b.h+8);
 cv.addEventListener('pointerdown',e=>{touch=true;e.preventDefault();const[x,y]=pos(e);
  if(help!==null){if(y>=360&&y<404)q.push(x<250?'left':x>550?'right':'help');return}
- if(scene=='menu'){if(x<145&&y<65){q.push('help');return}names.forEach((n,i)=>{if(y>=135+i*62&&y<185+i*62&&x>250&&x<550){sel=i;q.push('ok')}});return}
+ if(scene=='menu'){if(x<115&&y<50){q.push('help');return}names.forEach((n,i)=>{if(y>=135+i*62&&y<185+i*62&&x>250&&x<550){sel=i;q.push('ok')}});return}
  if(S.over){q.push(x<W/2?'retry':'menu');return}
  if(S.paused){if(y>=210&&y<270)q.push(x<W/2?'pause':'menu');else if(y>=285&&y<330)q.push('help');return}
  if(x>=PB.x-8&&x<PB.x+PB.w+8&&y>=PB.y-8&&y<PB.y+PB.h+8){q.push('pause');return}
@@ -183,14 +183,35 @@ function draw0(){
  rect(0,GY,W,H-GY,'#50a050');s.stores.forEach(t=>drawStore(t.x));
  s.obs.forEach(o=>o.k=='r'?rrect(o.x,o.y,o.w,o.h,'#644b32'):(g.fillStyle='#64c8ff',g.beginPath(),g.ellipse(o.x+o.w/2,o.y+4,o.w/2,4,0,0,7),g.fill()));
  s.bentos.forEach(drawBento);drawPlayer(s.p);s.clouds.forEach(k=>drawCloud(k,s.wind));drawUI(s)}
+// 鼓門のイラスト: index.html と同じフォルダの tsuzumimon.png があればそれを表示（なければ下の自作の絵で代用）
+const TSUZUMI_SRC=['tsuzumimon.png'];
+let tzImg=null;(function load(i){if(i>=TSUZUMI_SRC.length)return;const im=new Image();im.onload=()=>{tzImg=im};im.onerror=()=>load(i+1);im.src=TSUZUMI_SRC[i]})(0);
+// 金沢駅 鼓門をイメージしたイラスト（cx:中心x, B:地面のy）
+function drawTsuzumi(cx,B){
+ // 背後のガラスドーム
+ g.beginPath();g.ellipse(cx,B-30,105,210,0,Math.PI,0);g.closePath();g.globalAlpha=.75;g.fillStyle='#bfe6ef';g.fill();g.globalAlpha=1;g.lineWidth=2;g.strokeStyle='#7fb8c8';g.stroke();
+ for(let a=30;a<=150;a+=30){const t=a*Math.PI/180;line(cx,B-30,cx+105*Math.cos(t),B-30-210*Math.sin(t),'#7fb8c8',1.5)}
+ g.beginPath();g.ellipse(cx,B-30,70,140,0,Math.PI,0);g.lineWidth=1.5;g.strokeStyle='#7fb8c8';g.stroke();
+ // 2本の柱（鼓のようにくびれた形、上部は内側へ傾く）
+ [[cx-62,8],[cx+62,-8]].forEach(([x0,lean])=>{const pts=[],ws=[17,10,19];
+  for(let i=0;i<3;i++){const t=i/2;pts.push([x0+lean*t-ws[i],B-235*t])}
+  for(let i=2;i>=0;i--){const t=i/2;pts.push([x0+lean*t+ws[i],B-235*t])}
+  poly(pts,'#6b4426');line(x0+lean*.5-3,B-5,x0+lean-4,B-232,'#8a5a34',3);line(x0+lean*.5+4,B-5,x0+lean+5,B-232,'#573819',2)});
+ // 梁と、鼓の調べ緒のような斜めの格子
+ poly([[cx-92,B-235],[cx+92,B-235],[cx+84,B-258],[cx-84,B-258]],'#4a2f1a');
+ rect(cx-80,B-226,160,8,'#5a3a22');
+ g.beginPath();for(let i=0;i<=4;i++){const x=cx-52+i*26,y=i%2?B-185:B-218;i?g.lineTo(x,y):g.moveTo(x,y)}g.lineWidth=3;g.strokeStyle='#6b4426';g.stroke();
+ rect(cx-100,B-5,200,5,'#b9b2a6')}
 function drawMenu(){
  rect(0,0,W,H,'#d2e1f0');rect(0,GY,W,H-GY,'#50a050');
+ if(tzImg){const k=Math.min(230/tzImg.width,280/tzImg.height),w=tzImg.width*k,h=tzImg.height*k;g.drawImage(tzImg,130-w/2,GY+2-h,w,h)}else drawTsuzumi(130,GY);
+ txt(tzImg?'金沢駅 鼓門（イラスト: TOWN illust）':'金沢駅 鼓門（イメージ）',130,GY+8,'#1e1e1e',12,'center');
  txt('弁当忘れても傘忘れるな',400,20,'#1e1e1e',48,'center');txt('Forget Lunch, but Not an Umbrella',400,78,'#3c3c46',22,'center');txt('レベルを選んでください',400,108,'#3c3c46',18,'center');
- rrect(20,20,125,40,'#fff');rrect(20,20,125,40,'#3c3c46',2);txt(touch?'遊び方':'遊び方 [H]',82,40,'#1e1e1e',18,'center','middle');
+ rrect(10,10,96,30,'#fff');rrect(10,10,96,30,'#3c3c46',2);txt(touch?'遊び方':'遊び方 [H]',58,25,'#1e1e1e',14,'center','middle');
  names.forEach((n,i)=>{const y=135+i*62,on=i==sel;rrect(250,y,300,50,on?'#fff':'#ebeef5');rrect(250,y,300,50,on?LC[n]:'#787882',on?4:2);
   txt((on?'▶ ':'')+n,400,y+25,on?LC[n]:'#787882',32,'center','middle')});
  if(qrc){g.imageSmoothingEnabled=false;g.drawImage(qrc,675-qrc.width/2,135);g.imageSmoothingEnabled=true;txt('スマホ・タブレットで読み取り',675,135+qrc.height+3,'#1e1e1e',12,'center')}
- txt(LV[names[sel]].d,400,330,'#1e1e1e',20,'center');
+ txt(LV[names[sel]].d,250,326,'#1e1e1e',16,'left');
  txt(touch?'タップでスタート':'[↑↓]選択  [Enter/Space]決定   PS4: 十字キー選択 ×決定',400,HEIGHT-32,'#1e1e1e',20,'center')}
 function menuStep(){while(q.length){const e=q.shift();
  if(help!==null){helpEv(e);continue}
