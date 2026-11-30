@@ -52,7 +52,7 @@ function poll(){const gp=[...(navigator.getGamepads?navigator.getGamepads():[])]
 const inp=()=>{const P=Object.values(pads);return{l:keys.ArrowLeft||pad.l||P.some(d=>d.x-d.ox<-18),r:keys.ArrowRight||pad.r||P.some(d=>d.x-d.ox>18),j:keys.Space||pad.j||jt>0,tl:keys.KeyA||pad.tl||tilt<0,tr:keys.KeyD||pad.tr||tilt>0}};
 
 // ---------- ゲーム ----------
-function newGame(n){const c=LV[n];tilt=0;q.length=0;S={c,n,over:false,f:0,bx:0,dist:0,pts:0,wind:0,wt:0,nw:pick(c.wc),cs:90,os:80,bs:150,ss:480,sw:RR(c.sw),sun:0,nt:'',nn:0,
+function newGame(n){const c=LV[n];tilt=0;q.length=0;S={c,n,over:false,f:0,bx:0,sp:[],dist:0,pts:0,wind:0,wt:0,nw:pick(c.wc),cs:90,os:80,bs:150,ss:480,sw:RR(c.sw),sun:0,nt:'',nn:0,
  clouds:[],obs:[],stores:[],bentos:[],p:{x:150,y:GY,vy:0,jump:false,uo:false,ua:0,uh:MAXU,stress:false,broke:false,heal:false,hp:100,walk:0,slow:0,inv:0}};scene='play';if(touch)notice('画面の左半分や下の黒い余白をタッチして左右に動かす',180)}
 const notice=(t,n=120)=>{S.nt=t;S.nn=n};
 function toggleU(){const p=S.p;if(p.uh<=0){notice('傘が壊れている! コンビニで新しい傘を買おう');return}p.uo=!p.uo;if(!p.uo)tilt=0}
@@ -75,7 +75,7 @@ function step(){
  if(s.sun>0){if(--s.sun==0){s.sw=RR(c.sw);s.cs=RI(90,180)}}
  else if(--s.sw<=0){s.sun=c.sd;s.clouds.forEach(k=>k.t=Math.min(k.t,30));notice('晴れてきた! 傘を閉じているとHPが回復するよ',150)}
  // プレイヤー
- p.stress=false;p.broke=false;if(p.inv>0)p.inv--;
+ p.stress=false;p.broke=false;if(p.inv>0)p.inv--;if(p.rh>0)p.rh--;
  const sp=p.slow>0?2.25:5;if(p.slow>0)p.slow--;
  let mv=false;if(i.l){p.x-=sp;mv=true}if(i.r){p.x+=sp;mv=true}
  p.ua=p.uo?(i.tl?-1:i.tr?1:0):0;
@@ -90,17 +90,21 @@ function step(){
  if(p.broke)notice('傘が壊れた! コンビニを探せ!',150);
  else if(p.stress&&(s.nn<=0||s.nt.startsWith('傘が風')))notice('傘が風で傷んでいる! 風上に傾けて!',20);
  // 雲・雨・カミナリ
- if(s.sun==0&&--s.cs<=0){s.clouds.push({x:p.x,t:420,ch:60,d:[],lw:0,la:0,st:false});s.cs=RR(c.ci)}
+ if(s.sun==0&&--s.cs<=0){s.clouds.push({x:p.x,t:420,ch:60,d:[],lw:0,la:0,st:false,fl:Math.random()<.5});s.cs=RR(c.ci)}
+ const blk=canBlock(p,s.wind),pc=p.uo?umbrellaRect(p):null,sl=s.wind*1.8/8.5;
  for(const k of [...s.clouds]){
   k.t--;if(!k.lw&&!k.la)k.x+=(p.x-k.x)*.03;
   if(k.ch>0)k.ch--;else{
-   if(k.t>30)for(let n=0;n<c.rp;n++)k.d.push([k.x+RI(-60,60),75]);
-   if(!k.st&&k.t>150&&k.t<250&&Math.random()<.02){k.st=true;k.lw=55}}
+   if(k.t>30)for(let n=0;n<c.rp;n++)k.d.push([k.x+RI(-52,52),82,RI(0,2)]);
+   if(!k.st&&k.t>150&&k.t<250&&Math.random()<.02){k.st=true;k.lw=55;k.bolt=mkBolt(k.x)}}
   if(k.lw>0){if(--k.lw==0)k.la=12}else if(k.la>0)k.la--;
-  k.d.forEach(d=>{d[0]+=s.wind*1.8;d[1]+=8.5});k.d=k.d.filter(d=>d[1]<GY);
-  k.d=k.d.filter(d=>{if(d[0]>=pr.x&&d[0]<pr.x+pr.w&&d[1]>=pr.y&&d[1]<pr.y+pr.h){if(!canBlock(p,s.wind))p.hp-=c.rd;return false}return true});
-  if(k.la>0&&p.inv==0&&pr.x<k.x+18&&pr.x+pr.w>k.x-18){p.hp-=p.uo?c.lo:c.lc;p.inv=60}
+  k.d.forEach(d=>{d[0]+=s.wind*1.8;d[1]+=8.5});k.d=k.d.filter(d=>d[1]+12+d[2]*3<GY);
+  k.d=k.d.filter(d=>{const len=12+d[2]*3,hx=d[0]+sl*len,hy=d[1]+len; // 雨粒の先端で判定
+   if(pc&&blk&&hx>=pc.x&&hx<pc.x+pc.w&&hy>=pc.y&&hy<pc.y+pc.h){splash(s,hx,hy,'#a9c2d6');return false} // 傘で止まる
+   if(hx>=pr.x&&hx<pr.x+pr.w&&hy>=pr.y&&hy<pr.y+pr.h){if(!blk){p.hp-=c.rd;p.rh=8;splash(s,hx,hy,'#ff8a8a')}return false}return true});
+  if(k.la>0&&p.inv==0&&k.bolt&&boltHit(k.bolt,pr)){p.hp-=p.uo?c.lo:c.lc;p.inv=60;p.rh=14} // 雷の線に触れたらダメージ
   if(k.t<=0&&!k.d.length)rm(s.clouds,k)}
+ s.sp.forEach(q=>{q.x+=q.vx;q.y+=q.vy;q.vy+=.3;q.t--});s.sp=s.sp.filter(q=>q.t>0);
  // 障害物
  if(--s.os<=0){let o;if(Math.random()<.67){const h=RI(25,42);o={k:'r',x:W+20,w:RI(22,35),h,y:GY-h}}else o={k:'p',x:W+20,w:RI(55,85),h:8,y:GY-3};
   if(free(o.x,o.w,60,s)){s.obs.push(o);s.os=RR(c.oi)}else s.os=10}
@@ -138,12 +142,41 @@ function drawPlayer(p){
  else line(hx,hy,hx+15,hy+20,col,4);
  if(p.heal){const ph=Math.floor(performance.now()/25)%40;for(let k=0;k<2;k++){const a=(ph+k*20)%40,x=px-16+k*6,y=py-51-a/2;line(x-4,y,x+4,y,'#1e963c',2);line(x,y-4,x,y+4,'#1e963c',2)}}
  if(p.slow>0){circ(px-8,py-3,3,'#64c8ff');circ(px+8,py-5,3,'#64c8ff')}}
+// ---------- 雲・雨・雷（ドット絵風。参考画像の雰囲気に合わせて自動生成） ----------
+const RC=['#8fb3d1','#6a97bd','#a9c2d6'],hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+// 雲のドット絵を作る。P=[ベース,中間,ハイライト,影(ディザ),輪郭]
+function mkCloud(P){const cvs=document.createElement('canvas');cvs.width=48;cvs.height=26;const x=cvs.getContext('2d');
+ const L=[[8,17,6],[15,14,8],[24,10,9],[33,12,9],[41,16,7],[20,18,7],[30,18,7],[12,19,5],[38,19,5]];
+ const lay=(col,dx,dy,dr)=>{x.fillStyle=col;L.forEach(([a,b,r])=>{x.beginPath();x.arc(a+dx,b+dy,r+dr,0,7);x.fill()})};
+ lay(P[0],0,0,0);lay(P[1],-1,-2,-2);lay(P[2],-2,-4,-5);
+ const im=x.getImageData(0,0,48,26),d=im.data,m=[];for(let i=0;i<48*26;i++)m.push(d[i*4+3]>127);
+ const a=(i,j)=>i>=0&&j>=0&&i<48&&j<26&&m[j*48+i];
+ for(let j=0;j<26;j++)for(let i=0;i<48;i++){const k=(j*48+i)*4;if(!m[j*48+i]){d[k+3]=0;continue}d[k+3]=255;let c=null;
+  if(j>=19&&(i+j)%2==0)c=hex(P[3]);if(!a(i-1,j)||!a(i+1,j)||!a(i,j-1)||!a(i,j+1))c=hex(P[4]);
+  if(c){d[k]=c[0];d[k+1]=c[1];d[k+2]=c[2]}}
+ x.putImageData(im,0,0);return cvs}
+const CL={calm:mkCloud(['#34495a','#4c667a','#6f8da1','#26343f','#1b2630']),storm:mkCloud(['#2e3a44','#414f5c','#5c6c7c','#222b33','#161d23']),flash:mkCloud(['#6a5f2a','#9a8a35','#d6c04a','#4a421d','#2b2610'])};
+// 雷: 本線と枝分かれ。ここで決めた形がそのまま表示と当たり判定になる
+function mkBolt(x0){const pts=[[x0,86]];let x=x0;for(let y=126;y<GY;y+=40){x+=RI(-16,16);pts.push([x,y])}pts.push([x+RI(-8,8),GY]);
+ const br=[];[1,2].forEach(i=>{const q=pts[Math.min(i+RI(0,1),pts.length-2)],dr=Math.random()<.5?-1:1;br.push([q,[q[0]+dr*RI(20,30),q[1]+RI(22,30)],[q[0]+dr*RI(40,60),q[1]+RI(30,50)]])});
+ return{pts,br}}
+function boltHit(b,r){const t=(p,hw)=>{for(let i=0;i<p.length-1;i++){const a=p[i],c=p[i+1],n=Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/6);
+  for(let j=0;j<=n;j++){const x=a[0]+(c[0]-a[0])*j/n,y=a[1]+(c[1]-a[1])*j/n;if(x>r.x-hw&&x<r.x+r.w+hw&&y>r.y-hw&&y<r.y+r.h+hw)return true}}return false};
+ return t(b.pts,6)||b.br.some(q=>t(q,4))}
+function drawBolt(b){const f=Math.floor(performance.now()/60)%2,sn=v=>Math.round(v/3)*3,ps=[[b.pts,8],...b.br.map(q=>[q,5])];g.lineJoin='miter';g.lineCap='square';
+ [['#8a6a00',4],[f?'#ffe14d':'#ffd21a',0],[f?'#fff7c2':'#ffef80',-5]].forEach(([col,add])=>{g.strokeStyle=col;
+  ps.forEach(([q,wd])=>{g.beginPath();q.forEach((t,i)=>i?g.lineTo(sn(t[0]),sn(t[1])):g.moveTo(sn(t[0]),sn(t[1])));g.lineWidth=Math.max(2,wd+add);g.stroke()})})}
+// 落雷の予告（地面に黄色い印）
+function drawMark(k){const x=k.bolt.pts[k.bolt.pts.length-1][0];g.globalAlpha=Math.floor(k.lw/4)%2?.95:.45;
+ rect(x-18,GY-3,36,3,'#ffd21a');rect(x-12,GY-7,24,3,'#ffd21a');rect(x-6,GY-11,12,3,'#ffd21a');g.globalAlpha=1}
+const umbrellaRect=p=>{const r=(-90+p.ua*40)*Math.PI/180,x=p.x+10+Math.cos(r)*38,y=p.y-28+Math.sin(r)*38;return{x:x-28,y:y-14,w:56,h:20}};
+const splash=(s,x,y,c)=>{for(let i=0;i<3;i++)s.sp.push({x,y,vx:R(-1.5,1.5),vy:-R(1,3),t:12,c})};
 function drawCloud(k,w){
- const col=k.lw>0&&Math.floor(k.lw/5)%2==0?'#ffdc00':k.ch==0?'#3c3c46':'#787882',x=k.x;
- circ(x-30,60,20,col);circ(x,50,25,col);circ(x+30,60,20,col);rect(x-30,55,60,25,col);
- k.d.forEach(d=>line(d[0],d[1],d[0]+w*1.8,d[1]+10,'#3296ff',2));
- if(k.la>0){const pts=[[x,75],[x-15,170],[x+12,240],[x-10,320],[x+5,GY]];
-  [['#ffdc00',6],['#fff',2]].forEach(([c,wd])=>{g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.lineWidth=wd;g.strokeStyle=c;g.stroke()})}}
+ const sl=w*1.8/8.5;
+ k.d.forEach(d=>{g.fillStyle=RC[d[2]];for(let t=0,len=12+d[2]*3;t<len;t+=2)g.fillRect(Math.round(d[0]+sl*t),Math.round(d[1]+t),2,2)});
+ if(k.bolt){if(k.la>0)drawBolt(k.bolt);else if(k.lw>0)drawMark(k)}
+ const spr=k.lw>0&&Math.floor(k.lw/5)%2==0?CL.flash:k.ch==0?CL.storm:CL.calm;
+ g.imageSmoothingEnabled=false;g.save();g.translate(k.x,14);if(k.fl)g.scale(-1,1);g.drawImage(spr,-72,0,144,78);g.restore();g.imageSmoothingEnabled=true}
 function drawStore(x){
  const y=GY-110;rect(x,y,150,110,'#eef0f6');rect(x,y,150,30,'#1e8c46');rect(x,y+30,150,5,'#ff8c00');rect(x,y+35,150,5,'#1e5ac8');
  txt('コンビニ',x+75,y+15,'#fff',18,'center','middle');rect(x+10,y+52,40,38,'#64c8ff');rect(x+100,y+52,40,38,'#64c8ff');
@@ -194,7 +227,7 @@ function draw0(){
  if(bgImg)drawBg(s);else{rect(0,0,W,H,s.sun>0?'#b9deff':'#d2e1f0');if(s.sun>0)drawSun(s.f);rect(0,GY,W,H-GY,'#50a050')}
  s.stores.forEach(t=>drawStore(t.x));
  s.obs.forEach(o=>o.k=='r'?rrect(o.x,o.y,o.w,o.h,'#644b32'):(g.fillStyle='#64c8ff',g.beginPath(),g.ellipse(o.x+o.w/2,o.y+4,o.w/2,4,0,0,7),g.fill()));
- s.bentos.forEach(drawBento);if(bgImg){g.shadowColor='rgba(255,255,255,.95)';g.shadowBlur=10}drawPlayer(s.p);g.shadowBlur=0;s.clouds.forEach(k=>drawCloud(k,s.wind));drawUI(s)}
+ s.bentos.forEach(drawBento);if(bgImg||s.p.rh>0){g.shadowColor=s.p.rh>0?'rgba(255,60,60,.95)':'rgba(255,255,255,.95)';g.shadowBlur=10}drawPlayer(s.p);g.shadowBlur=0;s.sp.forEach(q=>rect(q.x,q.y,2,2,q.c));s.clouds.forEach(k=>drawCloud(k,s.wind));drawUI(s)}
 // 背景: 同じフォルダの higashi.jpg を横スクロールでループ表示（石垣の上面が地面）。なければ従来の緑の地面
 let bgImg=null;{const im=new Image();im.onload=()=>{bgImg=im};im.src='higashi.jpg'}
 function drawBg(s){const k=H/bgImg.height,iw=bgImg.width*k,x0=-(s.bx%iw);
@@ -242,7 +275,7 @@ const HELP=[
  sc:()=>{drawPlayer(fp({x:110,walk:1}));rrect(300,GY-38,30,38,'#644b32');g.fillStyle='#64c8ff';g.beginPath();g.ellipse(440,GY-3,38,4,0,0,7);g.fill();
   g.globalAlpha=.45;drawPlayer(fp({x:315,y:GY-110}));g.globalAlpha=1;txt('ジャンプ!',315,GY-200,'#dc3c3c',28,'center');txt('水たまり',440,GY-40,'#3c3c46',22,'center')}},
 {t:'雨と雷',bg:'#d2e1f0',s:()=>'雲が来ると雨がHPを削る。\n'+K('Z か ↑ キーで','「傘」ボタンで')+'傘を開くと雨を防げる。\n雲が黄色く光ったら雷の合図! 横へ逃げよう（傘を開いていると大ダメージ）。',
- sc:()=>{const d=[];for(let i=0;i<18;i++){const x=205+i*7+(i*5)%9,y=100+(i*53)%240;if(!(x>232&&x<310&&y>GY-110))d.push([x,y])}
+ sc:()=>{const d=[];for(let i=0;i<18;i++){const x=205+i*7+(i*5)%9,y=100+(i*53)%240;if(!(x>232&&x<310&&y>GY-110))d.push([x,y,i%3])}
   drawCloud({x:270,lw:0,la:0,ch:0,d},0);drawPlayer(fp({x:270,uo:true}));drawCloud({x:90,lw:30,la:0,ch:60,d:[]},0);txt('雷の合図',90,105,'#c86e00',24,'center')}},
 {t:'強風のとき',bg:'#d2e1f0',s:()=>'風が強い間は、傘を風上（風が来る側）へ傾けないと雨を防げない。\n'+K('A（左）／D（右）キーで','「◀傾」「傾▶」ボタンで')+'傾ける。\n傾けないと傘が傷み、ゲージが0になると壊れて開けなくなる。',
  sc:()=>{for(let i=0;i<15;i++){const x=20+i*38,y=110+(i*47)%220;if(x<95||x>235)line(x,y,x+9,y+20,'#3296ff',2)}
