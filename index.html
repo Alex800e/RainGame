@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>弁当忘れても傘忘れるな / Forget Lunch, but Not an Umbrella</title>
 <style>html,body{margin:0;height:100%;background:#222;overflow:hidden;touch-action:none}
-canvas{position:fixed;touch-action:none}</style></head>
+canvas{position:fixed;left:0;top:0;touch-action:none}</style></head>
 <body><canvas id="c" width="800" height="450"></canvas>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
@@ -22,6 +22,7 @@ const poly=(p,c)=>{g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo
 const txt=(s,x,y,c,sz=20,al='left',bl='top')=>{g.font=sz+'px '+FONT;g.fillStyle=c;g.textAlign=al;g.textBaseline=bl;g.fillText(s,x,y)};
 const rrect=(x,y,w,h,c,lw)=>{g.beginPath();g.roundRect(x,y,w,h,10);if(lw){g.lineWidth=lw;g.strokeStyle=c;g.stroke()}else{g.fillStyle=c;g.fill()}};
 
+let sc=1,ox=0,oy=0,DPR=1; // 画面→ゲーム座標の変換（拡大率・左上のずれ・解像度）
 // ---------- 入力 ----------
 const keys={},q=[];let pad={},pb=[],touch=navigator.maxTouchPoints>0,held={},pads={},tilt=0,jt=0,scene='menu',sel=1,S=null,help=null;
 const KQ={ArrowUp:['up','toggle'],ArrowDown:['down'],Enter:['ok'],ArrowLeft:['left'],ArrowRight:['right'],KeyH:['help'],Space:['ok'],KeyZ:['ok','toggle'],KeyW:['up'],KeyS:['down'],KeyR:['retry'],KeyM:['menu'],Escape:['pause'],KeyP:['pause']};
@@ -29,15 +30,15 @@ addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight
 addEventListener('keyup',e=>{keys[e.code]=0});
 const TB=[{id:'TL',x:620,y:235,w:70,h:70,t:'◀傾'},{id:'TR',x:710,y:235,w:70,h:70,t:'傾▶'},{id:'U',x:600,y:345,w:70,h:70,t:'傘'},{id:'J',x:690,y:325,w:90,h:90,t:'JUMP'}];
 const PB={x:744,y:84,w:44,h:44};
-const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
+const pos=e=>[(e.clientX-ox)/sc,(e.clientY-oy)/sc];
 const hit=(x,y)=>TB.find(b=>x>=b.x-8&&x<b.x+b.w+8&&y>=b.y-8&&y<b.y+b.h+8);
-cv.addEventListener('pointerdown',e=>{touch=true;e.preventDefault();const[x,y]=pos(e);
+cv.addEventListener('pointerdown',e=>{if(!touch){touch=true;fit()}e.preventDefault();const[x,y]=pos(e);
  if(help!==null){if(y>=360&&y<404)q.push(x<250?'left':x>550?'right':'help');return}
  if(scene=='menu'){if(x<115&&y<50){q.push('help');return}names.forEach((n,i)=>{if(y>=135+i*62&&y<185+i*62&&x>250&&x<550){sel=i;q.push('ok')}});return}
  if(S.over){q.push(x<W/2?'retry':'menu');return}
  if(S.paused){if(y>=210&&y<270)q.push(x<W/2?'pause':'menu');else if(y>=285&&y<330)q.push('help');return}
  if(x>=PB.x-8&&x<PB.x+PB.w+8&&y>=PB.y-8&&y<PB.y+PB.h+8){q.push('pause');return}
- if(x<W/2){pads[e.pointerId]={ox:x,oy:y,x,y};return}
+ if(x<W/2||y>H){pads[e.pointerId]={ox:x,oy:y,x,y};return}
  const b=hit(x,y);if(!b)return;
  if(b.id=='L'||b.id=='R')held[e.pointerId]=b.id;else if(b.id=='J')jt=8;else if(b.id=='U')q.push('toggle');
  else{const v=b.id=='TL'?-1:1;tilt=tilt==v?0:v}});
@@ -51,11 +52,13 @@ const inp=()=>{const P=Object.values(pads);return{l:keys.ArrowLeft||pad.l||P.som
 
 // ---------- ゲーム ----------
 function newGame(n){const c=LV[n];tilt=0;q.length=0;S={c,n,over:false,f:0,dist:0,pts:0,wind:0,wt:0,nw:pick(c.wc),cs:90,os:80,bs:150,ss:480,sw:RR(c.sw),sun:0,nt:'',nn:0,
- clouds:[],obs:[],stores:[],bentos:[],p:{x:150,y:GY,vy:0,jump:false,uo:false,ua:0,uh:MAXU,stress:false,broke:false,heal:false,hp:100,walk:0,slow:0,inv:0}};scene='play';if(touch)notice('画面の左半分をタッチして左右に動かす',180)}
+ clouds:[],obs:[],stores:[],bentos:[],p:{x:150,y:GY,vy:0,jump:false,uo:false,ua:0,uh:MAXU,stress:false,broke:false,heal:false,hp:100,walk:0,slow:0,inv:0}};scene='play';if(touch)notice('画面の左半分や下の黒い余白をタッチして左右に動かす',180)}
 const notice=(t,n=120)=>{S.nt=t;S.nn=n};
 function toggleU(){const p=S.p;if(p.uh<=0){notice('傘が壊れている! コンビニで新しい傘を買おう');return}p.uo=!p.uo;if(!p.uo)tilt=0}
 const canBlock=(p,w)=>!p.uo?false:w>=ST?p.ua==-1:w<=-ST?p.ua==1:true;
 const rm=(a,o)=>a.splice(a.indexOf(o),1);
+// 新しく出す物（x,幅w）が、画面内の障害物・弁当・コンビニと近すぎないか（pd=最低限あける間隔）
+const free=(x,w,pd,s)=>![...s.obs.map(o=>[o.x,o.w]),...s.bentos.map(b=>[b.x,28]),...s.stores.map(t=>[t.x,150])].some(([a,b])=>a<x+w+pd&&a+b>x-pd);
 
 function step(){
  while(q.length){const e=q.shift();
@@ -98,17 +101,18 @@ function step(){
   if(k.la>0&&p.inv==0&&pr.x<k.x+18&&pr.x+pr.w>k.x-18){p.hp-=p.uo?c.lo:c.lc;p.inv=60}
   if(k.t<=0&&!k.d.length)rm(s.clouds,k)}
  // 障害物
- if(--s.os<=0){if(Math.random()<.67){const h=RI(25,42);s.obs.push({k:'r',x:W+20,w:RI(22,35),h,y:GY-h})}else s.obs.push({k:'p',x:W+20,w:RI(55,85),h:8,y:GY-3});s.os=RR(c.oi)}
+ if(--s.os<=0){let o;if(Math.random()<.67){const h=RI(25,42);o={k:'r',x:W+20,w:RI(22,35),h,y:GY-h}}else o={k:'p',x:W+20,w:RI(55,85),h:8,y:GY-3};
+  if(free(o.x,o.w,60,s)){s.obs.push(o);s.os=RR(c.oi)}else s.os=10}
  for(const o of [...s.obs]){o.x-=5;
   if(ov(pr,o)){if(o.k=='r'){if(p.inv==0){p.hp-=c.rk;p.inv=45;rm(s.obs,o)}}else p.slow=30}
   else if(o.x+o.w<0)rm(s.obs,o)}
  // 弁当
- if(--s.bs<=0){s.bentos.push({x:W+20,y:Math.random()<.4?GY-95:GY-24,t:RI(0,60)});s.bs=RR(c.bi)}
+ if(--s.bs<=0){if(free(W+20,28,60,s)){s.bentos.push({x:W+20,y:Math.random()<.4?GY-95:GY-24,t:RI(0,60)});s.bs=RR(c.bi)}else s.bs=10}
  for(const b of [...s.bentos]){b.x-=5;b.t++;
   if(ov(pr,{x:b.x-3,y:b.y-3,w:34,h:26})){rm(s.bentos,b);s.pts++;notice('弁当ゲット! +1pt',60)}
   else if(b.x+28<0)rm(s.bentos,b)}
  // コンビニ
- if(--s.ss<=0){s.stores.push({x:W+20});s.ss=RR(c.si)}
+ if(--s.ss<=0){if(free(W+20,150,60,s)){s.stores.push({x:W+20});s.ss=RR(c.si)}else s.ss=10}
  for(const t of [...s.stores]){t.x-=5;
   if(ov(pr,{x:t.x,y:GY-90,w:150,h:90})){
    if(p.uh>c.rb)notice('コンビニ: 傘はまだ使えそう',30);
@@ -151,8 +155,6 @@ function drawTouch(s){
  TB.forEach(b=>{const on=(b.id=='TL'&&tilt<0)||(b.id=='TR'&&tilt>0)||Object.values(held).includes(b.id)||(b.id=='U'&&s.p.uo);
   g.globalAlpha=on?.75:.4;rrect(b.x,b.y,b.w,b.h,on?'#ffffff':'#3c3c46');g.globalAlpha=.85;rrect(b.x,b.y,b.w,b.h,'#fff',2);
   txt(b.t,b.x+b.w/2,b.y+b.h/2,on?'#1e1e1e':'#fff',b.id=='J'?22:b.t.length>1?20:30,'center','middle')});
- Object.values(pads).forEach(d=>{const k=Math.max(-45,Math.min(45,d.x-d.ox));g.globalAlpha=.3;circ(d.ox,d.oy,60,'#3c3c46');g.globalAlpha=.8;circ(d.ox,d.oy,60,'#fff',2);
-  txt('◀',d.ox-42,d.oy,'#fff',26,'center','middle');txt('▶',d.ox+42,d.oy,'#fff',26,'center','middle');g.globalAlpha=.85;circ(d.ox+k,d.oy,24,'#fff')});
  g.globalAlpha=.4;rrect(PB.x,PB.y,PB.w,PB.h,'#3c3c46');g.globalAlpha=.85;rrect(PB.x,PB.y,PB.w,PB.h,'#fff',2);rect(PB.x+14,PB.y+11,6,22,'#fff');rect(PB.x+25,PB.y+11,6,22,'#fff');g.globalAlpha=1}
 function drawUI(s){
  const p=s.p,c=s.c,w=s.wind,strong=Math.abs(w)>=ST;
@@ -176,7 +178,15 @@ function drawUI(s){
  if(s.over){txt('GAME OVER',400,185-8,'#dc3c3c',48,'center');
   [['リトライ [R]',180],['レベル選択 [M]',420]].forEach(([t,x])=>{rrect(x,250,200,50,'#fff');rrect(x,250,200,50,'#3c3c46',2);txt(t,x+100,275,'#1e1e1e',20,'center','middle')})}}
 const HEIGHT=H;
-function draw(){draw0();if(help!==null)drawHelp()}
+function drawPads(){Object.values(pads).forEach(d=>{const k=Math.max(-45,Math.min(45,d.x-d.ox));g.globalAlpha=.3;circ(d.ox,d.oy,60,'#3c3c46');g.globalAlpha=.8;circ(d.ox,d.oy,60,'#fff',2);
+ txt('◀',d.ox-42,d.oy,'#fff',26,'center','middle');txt('▶',d.ox+42,d.oy,'#fff',26,'center','middle');g.globalAlpha=.85;circ(d.ox+k,d.oy,24,'#fff')});g.globalAlpha=1}
+function draw(){
+ g.setTransform(1,0,0,1,0,0);g.fillStyle='#222';g.fillRect(0,0,cv.width,cv.height);
+ g.setTransform(DPR*sc,0,0,DPR*sc,DPR*ox,DPR*oy);
+ g.save();g.beginPath();g.rect(0,0,W,H);g.clip();draw0();if(help!==null)drawHelp();g.restore();
+ drawPads();
+ if(touch&&scene=='play'&&help===null&&S&&!S.over&&!S.paused&&!Object.keys(pads).length){const m=cv.height/DPR-(oy+H*sc);
+  if(m>34){g.setTransform(DPR,0,0,DPR,0,0);txt('この黒いところを触って左右に動かせます',cv.width/DPR/2,oy+H*sc+m/2,'#888',16,'center','middle')}}}
 function draw0(){
  if(scene=='menu')return drawMenu();
  const s=S;rect(0,0,W,H,s.sun>0?'#b9deff':'#d2e1f0');if(s.sun>0)drawSun(s.f);
@@ -221,7 +231,7 @@ function menuStep(){while(q.length){const e=q.shift();
 // ---------- 遊び方ポップアップ ----------
 const K=(a,b)=>touch?b:a,fp=o=>Object.assign({x:0,y:GY,walk:0,uh:MAXU,uo:false,ua:0,stress:false,heal:false,slow:0,inv:0},o);
 const HELP=[
-{t:'移動とジャンプ',bg:'#d2e1f0',s:()=>K('←→キーで移動、Spaceでジャンプ。','画面の左半分を触れて、そのまま指を左右にずらすと移動。JUMPボタンでジャンプ。')+'\n岩はジャンプでよけよう（ぶつかるとHPが減る）。水たまりを通ると足が遅くなる。',
+{t:'移動とジャンプ',bg:'#d2e1f0',s:()=>K('←→キーで移動、Spaceでジャンプ。','画面の左半分か下の黒い余白を触れて、そのまま指を左右にずらすと移動（余白なら指がキャラに重ならない）。JUMPボタンでジャンプ。')+'\n岩はジャンプでよけよう（ぶつかるとHPが減る）。水たまりを通ると足が遅くなる。',
  sc:()=>{drawPlayer(fp({x:110,walk:1}));rrect(300,GY-38,30,38,'#644b32');g.fillStyle='#64c8ff';g.beginPath();g.ellipse(440,GY-3,38,4,0,0,7);g.fill();
   g.globalAlpha=.45;drawPlayer(fp({x:315,y:GY-110}));g.globalAlpha=1;txt('ジャンプ!',315,GY-200,'#dc3c3c',28,'center');txt('水たまり',440,GY-40,'#3c3c46',22,'center')}},
 {t:'雨と雷',bg:'#d2e1f0',s:()=>'雲が来ると雨がHPを削る。\n'+K('Z か ↑ キーで','「傘」ボタンで')+'傘を開くと雨を防げる。\n雲が黄色く光ったら雷の合図! 横へ逃げよう（傘を開いていると大ダメージ）。',
@@ -247,8 +257,10 @@ function drawHelp(){const P=HELP[help];
  [['◀ 前へ',100,140,help>0],['閉じる',325,150,1],['次へ ▶',560,140,help<HELP.length-1]].forEach(([t,x,w,on])=>{rrect(x,360,w,44,on?'#fff':'#ebeef5');rrect(x,360,w,44,on?'#3c3c46':'#c8c8cd',2);txt(t,x+w/2,382,on?'#1e1e1e':'#aaa',20,'center','middle')});
  if(!touch)txt('←→でページ切替 / Enter・Esc・Hで閉じる',400,408,'#787882',14,'center')}
 // 実際に見えている領域（アドレスバー等を除く）に全体が収まるように拡大縮小
-function fit(){const vv=window.visualViewport,w=vv?vv.width:innerWidth,h=vv?vv.height:innerHeight,s=Math.min(w/W,h/H);
- cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.style.left=(w-W*s)/2+'px';cv.style.top=(h-H*s)/2+'px'}
+function fit(){const vv=window.visualViewport,w=vv?vv.width:innerWidth,h=vv?vv.height:innerHeight;DPR=Math.min(2,window.devicePixelRatio||1);
+ cv.width=Math.round(w*DPR);cv.height=Math.round(h*DPR);cv.style.width=w+'px';cv.style.height=h+'px';
+ const ah=touch?h*.86:h; // タッチ端末は下に指を置ける黒い余白を残す
+ sc=Math.min(w/W,ah/H);ox=(w-W*sc)/2;oy=(ah-H*sc)/2}
 addEventListener('resize',fit);addEventListener('orientationchange',fit);if(window.visualViewport)visualViewport.addEventListener('resize',fit);fit();
 // このページのURLからQRコードを自動生成（公開URLで開いたときだけ表示）
 let qrc=null;
