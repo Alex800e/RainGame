@@ -6,7 +6,7 @@ canvas{position:fixed;left:0;top:0;touch-action:none}</style></head>
 <body><canvas id="c" width="800" height="450"></canvas>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
-const cv=document.getElementById('c'),g=cv.getContext('2d'),W=800,H=450,GY=H-60,MAXU=100,ST=2;
+const cv=document.getElementById('c'),g=cv.getContext('2d'),W=800,H=450,GY=Math.round(450*480/592)+2,MAXU=100,ST=2;
 const FONT='"Meiryo","Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif';
 const LV={
 Easy:{d:'雨・風・障害物がゆるめ。傘が安く、晴れでHPも回復しやすい',rd:.10,rp:2,wc:[-2.5,-1.2,-1.2,0,0,1.2,1.2,2.5],ww:180,wW:.18,wU:.06,lo:20,lc:15,rk:10,ci:[420,640],oi:[110,190],bi:[160,280],si:[800,1200],pr:1,rb:85,sw:[540,900],sd:480,hr:.09},
@@ -19,7 +19,8 @@ const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
 const circ=(x,y,r,c,lw)=>{g.beginPath();g.arc(x,y,r,0,7);if(lw){g.lineWidth=lw;g.strokeStyle=c;g.stroke()}else{g.fillStyle=c;g.fill()}};
 const line=(a,b,c,d,col,w)=>{g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.lineWidth=w;g.strokeStyle=col;g.stroke()};
 const poly=(p,c)=>{g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.fillStyle=c;g.fill()};
-const txt=(s,x,y,c,sz=20,al='left',bl='top')=>{g.font=sz+'px '+FONT;g.fillStyle=c;g.textAlign=al;g.textBaseline=bl;g.fillText(s,x,y)};
+let HALO=false;
+const txt=(s,x,y,c,sz=20,al='left',bl='top')=>{g.font=sz+'px '+FONT;g.textAlign=al;g.textBaseline=bl;if(HALO&&c!='#fff'){g.lineJoin='round';g.lineWidth=Math.max(3,sz/5);g.strokeStyle='rgba(255,255,255,.92)';g.strokeText(s,x,y)}g.fillStyle=c;g.fillText(s,x,y)};
 const rrect=(x,y,w,h,c,lw)=>{g.beginPath();g.roundRect(x,y,w,h,10);if(lw){g.lineWidth=lw;g.strokeStyle=c;g.stroke()}else{g.fillStyle=c;g.fill()}};
 
 let sc=1,ox=0,oy=0,DPR=1; // 画面→ゲーム座標の変換（拡大率・左上のずれ・解像度）
@@ -51,7 +52,7 @@ function poll(){const gp=[...(navigator.getGamepads?navigator.getGamepads():[])]
 const inp=()=>{const P=Object.values(pads);return{l:keys.ArrowLeft||pad.l||P.some(d=>d.x-d.ox<-18),r:keys.ArrowRight||pad.r||P.some(d=>d.x-d.ox>18),j:keys.Space||pad.j||jt>0,tl:keys.KeyA||pad.tl||tilt<0,tr:keys.KeyD||pad.tr||tilt>0}};
 
 // ---------- ゲーム ----------
-function newGame(n){const c=LV[n];tilt=0;q.length=0;S={c,n,over:false,f:0,dist:0,pts:0,wind:0,wt:0,nw:pick(c.wc),cs:90,os:80,bs:150,ss:480,sw:RR(c.sw),sun:0,nt:'',nn:0,
+function newGame(n){const c=LV[n];tilt=0;q.length=0;S={c,n,over:false,f:0,bx:0,dist:0,pts:0,wind:0,wt:0,nw:pick(c.wc),cs:90,os:80,bs:150,ss:480,sw:RR(c.sw),sun:0,nt:'',nn:0,
  clouds:[],obs:[],stores:[],bentos:[],p:{x:150,y:GY,vy:0,jump:false,uo:false,ua:0,uh:MAXU,stress:false,broke:false,heal:false,hp:100,walk:0,slow:0,inv:0}};scene='play';if(touch)notice('画面の左半分や下の黒い余白をタッチして左右に動かす',180)}
 const notice=(t,n=120)=>{S.nt=t;S.nn=n};
 function toggleU(){const p=S.p;if(p.uh<=0){notice('傘が壊れている! コンビニで新しい傘を買おう');return}p.uo=!p.uo;if(!p.uo)tilt=0}
@@ -69,7 +70,7 @@ function step(){
   else if(e=='toggle')toggleU()}
  if(S.paused)return;
  const s=S,c=s.c,p=s.p,i=inp();s.f++;if(s.nn>0)s.nn--;if(jt>0)jt--;if(s.over)return;
- s.dist+=.5;
+ s.dist+=.5;s.bx+=5;
  if(--s.wt<=0){s.wind=s.nw;s.nw=pick(c.wc);s.wt=RI(200,360)}
  if(s.sun>0){if(--s.sun==0){s.sw=RR(c.sw);s.cs=RI(90,180)}}
  else if(--s.sw<=0){s.sun=c.sd;s.clouds.forEach(k=>k.t=Math.min(k.t,30));notice('晴れてきた! 傘を閉じているとHPが回復するよ',150)}
@@ -183,16 +184,22 @@ function drawPads(){Object.values(pads).forEach(d=>{const k=Math.max(-45,Math.mi
 function draw(){
  g.setTransform(1,0,0,1,0,0);g.fillStyle='#222';g.fillRect(0,0,cv.width,cv.height);
  g.setTransform(DPR*sc,0,0,DPR*sc,DPR*ox,DPR*oy);
- g.save();g.beginPath();g.rect(0,0,W,H);g.clip();draw0();if(help!==null)drawHelp();g.restore();
+ g.save();g.beginPath();g.rect(0,0,W,H);g.clip();HALO=false;draw0();HALO=false;if(help!==null)drawHelp();g.restore();
  drawPads();
  if(touch&&scene=='play'&&help===null&&S&&!S.over&&!S.paused&&!Object.keys(pads).length){const m=cv.height/DPR-(oy+H*sc);
   if(m>34){g.setTransform(DPR,0,0,DPR,0,0);txt('この黒いところを触って左右に動かせます',cv.width/DPR/2,oy+H*sc+m/2,'#888',16,'center','middle')}}}
 function draw0(){
  if(scene=='menu')return drawMenu();
- const s=S;rect(0,0,W,H,s.sun>0?'#b9deff':'#d2e1f0');if(s.sun>0)drawSun(s.f);
- rect(0,GY,W,H-GY,'#50a050');s.stores.forEach(t=>drawStore(t.x));
+ const s=S;HALO=!!bgImg;
+ if(bgImg)drawBg(s);else{rect(0,0,W,H,s.sun>0?'#b9deff':'#d2e1f0');if(s.sun>0)drawSun(s.f);rect(0,GY,W,H-GY,'#50a050')}
+ s.stores.forEach(t=>drawStore(t.x));
  s.obs.forEach(o=>o.k=='r'?rrect(o.x,o.y,o.w,o.h,'#644b32'):(g.fillStyle='#64c8ff',g.beginPath(),g.ellipse(o.x+o.w/2,o.y+4,o.w/2,4,0,0,7),g.fill()));
- s.bentos.forEach(drawBento);drawPlayer(s.p);s.clouds.forEach(k=>drawCloud(k,s.wind));drawUI(s)}
+ s.bentos.forEach(drawBento);if(bgImg){g.shadowColor='rgba(255,255,255,.95)';g.shadowBlur=10}drawPlayer(s.p);g.shadowBlur=0;s.clouds.forEach(k=>drawCloud(k,s.wind));drawUI(s)}
+// 背景: 同じフォルダの higashi.jpg を横スクロールでループ表示（石垣の上面が地面）。なければ従来の緑の地面
+let bgImg=null;{const im=new Image();im.onload=()=>{bgImg=im};im.src='higashi.jpg'}
+function drawBg(s){const k=H/bgImg.height,iw=bgImg.width*k,x0=-(s.bx%iw);
+ for(let x=x0;x<W;x+=iw)g.drawImage(bgImg,Math.floor(x),0,Math.ceil(iw)+1,H);
+ if(s.sun>0){g.globalAlpha=.3;rect(0,0,W,GY,'#b9deff');g.globalAlpha=1;drawSun(s.f)}}
 // 鼓門のイラスト: index.html と同じフォルダの tsuzumimon.png があればそれを表示（なければ下の自作の絵で代用）
 const TSUZUMI_SRC=['tsuzumimon.png'];
 let tzImg=null;(function load(i){if(i>=TSUZUMI_SRC.length)return;const im=new Image();im.onload=()=>{tzImg=im};im.onerror=()=>load(i+1);im.src=TSUZUMI_SRC[i]})(0);
