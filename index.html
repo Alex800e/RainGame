@@ -56,12 +56,12 @@ const inp=()=>{const P=Object.values(pads);return{l:keys.ArrowLeft||pad.l||P.som
 
 // ---------- ゲーム ----------
 function newGame(n){const c=LV[n],ar=AREAS[asel];GY=ar.gy;CS=ar.cs;RC=ar.rc;tilt=0;q.length=0;mstage=0;S={c,n,ai:asel,over:false,f:0,bx:0,sp:[],dist:0,pts:0,wind:0,wt:0,nw:pick(c.wc),cs:90,os:80,bs:150,ss:480,sw:RR(c.sw),sun:0,nt:'',nn:0,
- clouds:[],obs:[],stores:[],bentos:[],p:{fc:1,x:150,y:GY,vy:0,jump:false,uo:false,ua:0,uh:MAXU,stress:false,broke:false,heal:false,hp:100,walk:0,slow:0,inv:0}};scene='play';if(touch)notice('画面の左半分や下の黒い余白をタッチして左右に動かす',180)}
+ clouds:[],obs:[],stores:[],bentos:[],p:{fc:1,uc:2,x:150,y:GY,vy:0,jump:false,uo:false,ua:0,uh:MAXU,stress:false,broke:false,heal:false,hp:100,walk:0,slow:0,inv:0}};scene='play';if(touch)notice('画面の左半分や下の黒い余白をタッチして左右に動かす',180)}
 const notice=(t,n=120)=>{S.nt=t;S.nn=n};
-function toggleU(){const p=S.p;if(p.uh<=0){notice('傘が壊れている! コンビニで新しい傘を買おう');return}p.uo=!p.uo;if(!p.uo)tilt=0}
+function toggleU(){const p=S.p;if(p.uh<=0){notice('傘が壊れている! 傘屋で新しい傘を買おう');return}p.uo=!p.uo;if(!p.uo)tilt=0}
 const canBlock=(p,w)=>!p.uo?false:w>=ST?p.ua==-1:w<=-ST?p.ua==1:true;
 const rm=(a,o)=>a.splice(a.indexOf(o),1);
-// 新しく出す物（x,幅w）が、画面内の障害物・弁当・コンビニと近すぎないか（pd=最低限あける間隔）
+// 新しく出す物（x,幅w）が、画面内の障害物・弁当・傘屋と近すぎないか（pd=最低限あける間隔）
 const free=(x,w,pd,s)=>![...s.obs.map(o=>[o.x,o.w]),...s.bentos.map(b=>[b.x,28]),...s.stores.map(t=>[t.x,150])].some(([a,b])=>a<x+w+pd&&a+b>x-pd);
 
 function step(){
@@ -90,9 +90,9 @@ function step(){
  if(i.j&&!p.jump){p.vy=-13;p.jump=true}
  p.y+=p.vy;if(p.y<GY)p.vy+=.7;else{p.y=GY;p.vy=0;p.jump=false}
  p.walk=mv&&!p.jump?p.walk+(p.slow>0?.1:.25):0;
- const hb=((useStick||!(chB&&chU))?50:58)*CS,pr={x:p.x-10*CS,y:p.y-hb,w:20*CS,h:hb}; // 体の当たり判定（キャラの大きさに合わせる）
+ const hb=((!isSprite())?50:58)*CS,pr={x:p.x-10*CS,y:p.y-hb,w:20*CS,h:hb}; // 体の当たり判定（キャラの大きさに合わせる）
  p.heal=s.sun>0&&!p.uo&&p.hp<100;if(p.heal)p.hp=Math.min(100,p.hp+c.hr);
- if(p.broke)notice('傘が壊れた! コンビニを探せ!',150);
+ if(p.broke)notice('傘が壊れた! 傘屋を探せ!',150);
  else if(p.stress&&(s.nn<=0||s.nt.startsWith('傘が風')))notice('傘が風で傷んでいる! 風上に傾けて!',20);
  // 雲・雨・カミナリ
  if(s.sun==0&&--s.cs<=0){s.clouds.push({x:p.x,t:420,ch:60,d:[],lw:0,la:0,st:false,fl:Math.random()<.5});s.cs=RR(c.ci)}
@@ -120,12 +120,12 @@ function step(){
  for(const b of [...s.bentos]){b.x-=5;b.t++;
   if(ov(pr,{x:b.x-3,y:b.y-3,w:34,h:26})){rm(s.bentos,b);s.pts++;notice('弁当ゲット! +1pt',60)}
   else if(b.x+28<0)rm(s.bentos,b)}
- // コンビニ
+ // 傘屋
  if(--s.ss<=0){if(free(W+20,150,60,s)){s.stores.push({x:W+20});s.ss=RR(c.si)}else s.ss=10}
  for(const t of [...s.stores]){t.x-=5;
   if(ov(pr,{x:t.x,y:GY-90,w:150,h:90})){
-   if(p.uh>c.rb)notice('コンビニ: 傘はまだ使えそう',30);
-   else if(s.pts>=c.pr){s.pts-=c.pr;p.uh=MAXU;notice('新しい傘を購入! (-'+c.pr+'pt)',150)}
+   if(p.uh>c.rb)notice('傘屋: 傘はまだ使えそう',30);
+   else if(s.pts>=c.pr){s.pts-=c.pr;p.uh=MAXU;p.uc=(p.uc+RI(1,2))%3;notice('新しい傘を購入! (-'+c.pr+'pt)',150)}
    else notice('ポイントが足りない! 傘は'+c.pr+'pt（あと'+(c.pr-s.pts)+'pt）',30)}
   else if(t.x+150<0)rm(s.stores,t)}
  if(p.hp<=0){p.hp=0;p.heal=false;s.over=true}
@@ -133,11 +133,21 @@ function step(){
 
 // ---------- 描画 ----------
 const ucol=p=>{const r=p.uh/MAXU;return r>.5?'#dc3c3c':r>.25?'#eb8232':'#965a5a'};
+// ---------- 傘（画像）: UM[向き][色]  向き=0左傾き/1まっすぐ/2右傾き/3閉じた  色=0青/1緑/2赤 ----------
+const UM=[[{"x":0,"y":0,"w":112,"h":96,"px":85.6,"py":87.4},{"x":116,"y":0,"w":115,"h":96,"px":86.7,"py":87.3},{"x":235,"y":0,"w":114,"h":95,"px":87.6,"py":86.6}],[{"x":0,"y":100,"w":136,"h":104,"px":66.1,"py":93.3},{"x":140,"y":100,"w":135,"h":103,"px":65.8,"py":92.9},{"x":279,"y":100,"w":135,"h":103,"px":66.1,"py":92.6}],[{"x":0,"y":208,"w":113,"h":105,"px":13.5,"py":95.1},{"x":117,"y":208,"w":114,"h":105,"px":14.9,"py":96.7},{"x":235,"y":208,"w":114,"h":104,"px":16.9,"py":95.3}],[{"x":0,"y":317,"w":37,"h":104,"px":16.6,"py":93.0},{"x":41,"y":317,"w":34,"h":104,"px":15.6,"py":93.7},{"x":79,"y":317,"w":33,"h":103,"px":16.3,"py":93.3}]];
+const UMG=[{"a":-122.4,"r0":16.9,"rim":28.2,"r1":40.5,"hw":31.3},{"a":-88.9,"r0":25.9,"rim":31.0,"r1":43.1,"hw":32.2},{"a":-52.7,"r0":21.7,"rim":33.8,"r1":46.5,"hw":32.5},{"a":-89.7,"r0":7.9,"rim":10.8,"r1":41.8,"hw":7.5}]; // 向きごとの傘の角度(度)と、布の当たり判定の寸法
+let umImg=null,shopImg=null;[['umbrellas.png',0],['shop.png',1]].forEach(([src,i])=>{const im=new Image();im.onload=()=>{i?shopImg=im:umImg=im};im.src=src});
+const isSprite=()=>!useStick&&chB&&(chU||umImg);
+function drawUmb(p,x,y,fc){const bk=p.uh<=0,c=p.uc==null?2:p.uc;let pose,rot=0;
+ if(bk||!p.uo){pose=3;rot=bk?170:150}else pose=1+p.ua*fc; // 傾けた向きの絵を選ぶ（左右反転中は逆）
+ const t=UM[pose][c];g.save();g.translate(x,y);if(rot)g.rotate(rot*Math.PI/180);
+ if(bk){g.globalAlpha=.85;if('filter' in g)g.filter='grayscale(1) brightness(.8)'}
+ g.drawImage(umImg,t.x,t.y,t.w,t.h,-t.px*.5,-t.py*.5,t.w*.5,t.h*.5);g.restore()}
 // ---------- 新キャラ: 添付画像から作った「体」と「傘」の画像を組み合わせる（なければ棒人間で代用） ----------
 const CH={f:.5,bo:[38.64,126.48],hand:[49.68,93.6],up:[81.12,97.68],phi:-118.92*Math.PI/180}; // bo=腰, hand=傘を握る位置, up=傘の回転軸
 let chB=null,chU=null;['chara_body.png','chara_umbrella.png'].forEach((src,i)=>{const im=new Image();im.onload=()=>{i?chU=im:chB=im};im.src=src});
 function drawPlayer(p){
- if(useStick||!(chB&&chU))return drawStick(p);
+ if(!isSprite())return drawStick(p);
  if(p.inv>0&&Math.floor(p.inv/4)%2==0)return;
  const fc=p.fc||1,f=CH.f,mv=p.walk>0,w=p.walk,px=p.x,py=p.y;
  const bob=p.jump?-1:mv?-Math.abs(Math.sin(w))*2:Math.sin(performance.now()/350)*.7,hy=py-17+bob;
@@ -150,8 +160,8 @@ function drawPlayer(p){
  // 傘: 握っている位置を軸に回す（開く＝上向き／傾ける＝左右40度／閉じる＝細くたたんで斜め下／壊れる＝垂れ下がる）
  const hx=(CH.hand[0]-CH.bo[0])*f,hh=(CH.hand[1]-CH.bo[1])*f,bk=p.uh<=0;
  let ang,k=1;if(bk){ang=170;k=.5}else if(p.uo)ang=-90+p.ua*40*fc;else{ang=60;k=.2}
- g.save();g.translate(hx+(p.stress?RI(-1,1):0),hh+(p.stress?RI(-1,1):0));g.rotate(ang*Math.PI/180);g.scale(1,k);g.rotate(-CH.phi);
- if(bk)g.globalAlpha=.8;g.drawImage(chU,-CH.up[0]*f,-CH.up[1]*f,chU.width*f,chU.height*f);g.restore();
+ if(umImg)drawUmb(p,hx+(p.stress?RI(-1,1):0),hh+(p.stress?RI(-1,1):0),fc);
+ else if(chU){g.save();g.translate(hx,hh);g.rotate(ang*Math.PI/180);g.scale(1,k);g.rotate(-CH.phi);if(bk)g.globalAlpha=.8;g.drawImage(chU,-CH.up[0]*f,-CH.up[1]*f,chU.width*f,chU.height*f);g.restore()}
  g.drawImage(chB,-CH.bo[0]*f,-CH.bo[1]*f,chB.width*f,chB.height*f);
  g.restore();
  if(p.heal){const ph=Math.floor(performance.now()/25)%40;for(let j=0;j<2;j++){const a=(ph+j*20)%40,x=px-16+j*6,y=py-68-a/2;line(x-4,y,x+4,y,'#1e963c',2);line(x,y-4,x,y+4,'#1e963c',2)}}
@@ -161,7 +171,8 @@ function drawStick(p){
  const px=p.x,py=p.y,hx=px+10,hy=py-28,K='#1e1e1e',col=ucol(p);
  circ(px,py-45,8,K,2);line(px,py-35,px,py-15,K,2);
  const lo=8*Math.sin(p.walk);line(px,py-15,px-lo,py,K,2);line(px,py-15,px+lo,py,K,2);line(px,py-30,hx,hy,K,2);
- if(p.uh<=0){line(hx,hy,hx+12,hy-14,K,2);poly([[hx+12,hy-14],[hx+26,hy-4],[hx+16,hy+6],[hx+10,hy-2]],col)}
+ if(umImg)drawUmb(p,hx+(p.stress?RI(-1,1):0),hy+(p.stress?RI(-1,1):0),1);
+ else if(p.uh<=0){line(hx,hy,hx+12,hy-14,K,2);poly([[hx+12,hy-14],[hx+26,hy-4],[hx+16,hy+6],[hx+10,hy-2]],col)}
  else if(p.uo){const r=(-90+p.ua*40)*Math.PI/180;let tx=hx+Math.cos(r)*38,ty=hy+Math.sin(r)*38;
   if(p.stress){tx+=RI(-2,2);ty+=RI(-2,2)}
   line(hx,hy,tx,ty,K,2);const pe=r+Math.PI/2;
@@ -196,8 +207,9 @@ function drawBolt(b){const f=Math.floor(performance.now()/60)%2,sn=v=>Math.round
 // 落雷の予告（地面に黄色い印）
 function drawMark(k){const x=k.bolt.pts[k.bolt.pts.length-1][0];g.globalAlpha=Math.floor(k.lw/4)%2?.95:.45;
  rect(x-18,GY-3,36,3,'#ffd21a');rect(x-12,GY-7,24,3,'#ffd21a');rect(x-6,GY-11,12,3,'#ffd21a');g.globalAlpha=1}
-const canopyGeom=p=>{const a=(-90+p.ua*40)*Math.PI/180;
- return(useStick||!(chB&&chU))?{hx:p.x+10*CS,hy:p.y-28*CS,a,r0:30*CS,rim:38*CS,r1:50*CS,hw:28*CS}:{hx:p.x+(CH.hand[0]-CH.bo[0])*CH.f*(p.fc||1)*CS,hy:p.y+(-17+(CH.hand[1]-CH.bo[1])*CH.f)*CS,a,r0:26*CS,rim:33*CS,r1:46*CS,hw:32*CS}};
+const canopyGeom=p=>{const st=!isSprite(),u=umImg?UMG[1+p.ua]:null,a=(u?u.a:-90+p.ua*40)*Math.PI/180,
+ hx=st?p.x+10*CS:p.x+(CH.hand[0]-CH.bo[0])*CH.f*(p.fc||1)*CS,hy=st?p.y-28*CS:p.y+(-17+(CH.hand[1]-CH.bo[1])*CH.f)*CS;
+ return u?{hx,hy,a,r0:u.r0*CS,rim:u.rim*CS,r1:u.r1*CS,hw:u.hw*CS}:{hx,hy,a,r0:(st?30:26)*CS,rim:(st?38:33)*CS,r1:(st?50:46)*CS,hw:(st?28:32)*CS}};
 const inCanopy=(p,x,y)=>{const m=canopyGeom(p),dx=x-m.hx,dy=y-m.hy,u=dx*Math.cos(m.a)+dy*Math.sin(m.a),v=-dx*Math.sin(m.a)+dy*Math.cos(m.a);
  return u>=m.r0&&u<=m.r1&&Math.abs(v)<=m.hw*(u<=m.rim?1:(m.r1-u)/(m.r1-m.rim))};
 const splash=(s,x,y,c)=>{for(let i=0;i<3;i++)s.sp.push({x,y,vx:R(-1.5,1.5),vy:-R(1,3),t:12,c})};
@@ -207,9 +219,9 @@ function drawCloud(k,w){
  if(k.bolt){if(k.la>0)drawBolt(k.bolt);else if(k.lw>0)drawMark(k)}
  const spr=k.lw>0&&Math.floor(k.lw/5)%2==0?CL.flash:k.ch==0?CL.storm:CL.calm;
  g.imageSmoothingEnabled=false;g.save();g.translate(k.x,14);if(k.fl)g.scale(-1,1);g.drawImage(spr,-72,0,144,78);g.restore();g.imageSmoothingEnabled=true}
-function drawStore(x){
+function drawStore(x){if(shopImg){const h=150*shopImg.height/shopImg.width;g.drawImage(shopImg,x,GY-h,150,h);return}
  const y=GY-110;rect(x,y,150,110,'#eef0f6');rect(x,y,150,30,'#1e8c46');rect(x,y+30,150,5,'#ff8c00');rect(x,y+35,150,5,'#1e5ac8');
- txt('コンビニ',x+75,y+15,'#fff',18,'center','middle');rect(x+10,y+52,40,38,'#64c8ff');rect(x+100,y+52,40,38,'#64c8ff');
+ txt('傘屋',x+75,y+15,'#fff',18,'center','middle');rect(x+10,y+52,40,38,'#64c8ff');rect(x+100,y+52,40,38,'#64c8ff');
  rect(x+55,GY-58,40,58,'#aadcf5');line(x+75,GY-58,x+75,GY,'#3c3c46',2);g.lineWidth=2;g.strokeStyle='#3c3c46';g.strokeRect(x,y,150,110)}
 function drawBento(b){const x=b.x,y=b.y+Math.sin(b.t*.1)*3;
  rrect(x,y,28,20,'#965a28');rect(x+3,y+3,13,14,'#fff');circ(x+9,y+10,2,'#dc3c3c');rect(x+18,y+3,7,7,'#5ab450');rect(x+18,y+11,7,6,'#ffdc00')}
@@ -257,8 +269,8 @@ function draw0(){
  if(bgImg)drawBg(s);else{rect(0,0,W,H,s.sun>0?'#b9deff':'#d2e1f0');if(s.sun>0)drawSun(s.f);rect(0,GY,W,H-GY,'#50a050')}
  s.stores.forEach(t=>drawStore(t.x));
  s.obs.forEach(o=>o.k=='r'?rrect(o.x,o.y,o.w,o.h,'#644b32'):(g.fillStyle='#64c8ff',g.beginPath(),g.ellipse(o.x+o.w/2,o.y+4,o.w/2,4,0,0,7),g.fill()));
- s.bentos.forEach(drawBento);if((bgImg&&(useStick||!(chB&&chU)))||s.p.rh>0){g.shadowColor=s.p.rh>0?'rgba(255,60,60,.95)':'rgba(255,255,255,.95)';g.shadowBlur=10}g.save();g.translate(s.p.x,s.p.y);g.scale(CS,CS);g.translate(-s.p.x,-s.p.y);drawPlayer(s.p);g.restore();g.shadowBlur=0;s.sp.forEach(q=>rect(q.x,q.y,2,2,q.c));s.clouds.forEach(k=>drawCloud(k,s.wind));
- if(DBG){const p=s.p,hb=((useStick||!(chB&&chU))?50:58)*CS,m=canopyGeom(p);g.lineWidth=1;g.strokeStyle='#0f0';g.strokeRect(p.x-10*CS,p.y-hb,20*CS,hb);
+ s.bentos.forEach(drawBento);if((bgImg&&(!isSprite()))||s.p.rh>0){g.shadowColor=s.p.rh>0?'rgba(255,60,60,.95)':'rgba(255,255,255,.95)';g.shadowBlur=10}g.save();g.translate(s.p.x,s.p.y);g.scale(CS,CS);g.translate(-s.p.x,-s.p.y);drawPlayer(s.p);g.restore();g.shadowBlur=0;s.sp.forEach(q=>rect(q.x,q.y,2,2,q.c));s.clouds.forEach(k=>drawCloud(k,s.wind));
+ if(DBG){const p=s.p,hb=((!isSprite())?50:58)*CS,m=canopyGeom(p);g.lineWidth=1;g.strokeStyle='#0f0';g.strokeRect(p.x-10*CS,p.y-hb,20*CS,hb);
   if(p.uo){const T=(u,v)=>[m.hx+u*Math.cos(m.a)-v*Math.sin(m.a),m.hy+u*Math.sin(m.a)+v*Math.cos(m.a)];g.strokeStyle='#0ff';g.beginPath();[T(m.r0,-m.hw),T(m.rim,-m.hw),T(m.r1,0),T(m.rim,m.hw),T(m.r0,m.hw)].forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.stroke()}
   const sl=s.wind*1.8/8.5;s.clouds.forEach(k=>k.d.forEach(d=>{const l=12+d[2]*3;rect(d[0]+sl*l-1,d[1]+l-1,3,3,'#f0f')}))}
  drawUI(s)}
@@ -342,7 +354,7 @@ const HELP=[
  sc:()=>{for(let i=0;i<15;i++){const x=20+i*38,y=110+(i*47)%220;if(x<95||x>235)line(x,y,x+9,y+20,'#3296ff',2)}
   line(40,70,210,70,'#dc3c3c',7);poly([[205,52],[240,70],[205,88]],'#dc3c3c');txt('強風',60,18,'#dc3c3c',30);
   drawPlayer(fp({x:150,uo:true,ua:-1}));txt('風上へ傾ける',150,GY-150,'#1e1e1e',22,'center');drawPlayer(fp({x:400,uh:0}));txt('壊れた傘',400,GY-150,'#dc3c3c',22,'center')}},
-{t:'弁当とコンビニ',bg:'#d2e1f0',s:()=>'弁当を取るとポイントがたまる（空中の弁当はジャンプで取る）。\nコンビニに入ると、傘が傷んでいるときだけポイントで新しい傘を買える。',
+{t:'弁当と傘屋',bg:'#d2e1f0',s:()=>'弁当を取るとポイントがたまる（空中の弁当はジャンプで取る）。\n傘屋に入ると、傘が傷んでいるときだけポイントで新しい傘を買える。',
  sc:()=>{drawStore(300);drawBento({x:105,y:GY-24,t:0});drawBento({x:195,y:GY-95,t:0});drawPlayer(fp({x:40}));txt('+1pt',119,GY-70,'#1e963c',26,'center');txt('傘が買える',375,GY-150,'#1e1e1e',24,'center')}},
 {t:'晴れでHP回復',bg:'#b9deff',s:()=>'ときどき晴れて、雲が消える。\n傘を閉じていればHPが回復する。傘を開いたままだと回復しない。\n一時停止：'+K('Esc キー','右側の「Ⅱ」ボタン')+'。',
  sc:()=>{drawSun(Math.floor(performance.now()/16));drawPlayer(fp({x:260,heal:true}));txt('傘を閉じてHP回復',260,GY-135,'#1e963c',24,'center')}}];
