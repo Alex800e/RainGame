@@ -6,7 +6,8 @@ canvas{position:fixed;left:0;top:0;touch-action:none}</style></head>
 <body><canvas id="c" width="800" height="450"></canvas>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
-const cv=document.getElementById('c'),g=cv.getContext('2d'),W=800,H=450,GY=Math.round(450*480/592)+2,MAXU=100,ST=2;
+const cv=document.getElementById('c'),g=cv.getContext('2d'),W=800,H=450,MAXU=100,ST=2;
+let GY=367,CS=1;const GY0=367; // GY=地面の高さ CS=キャラの大きさ（エリアごとに変わる）
 const FONT='"Meiryo","Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif';
 const LV={
 Easy:{d:'雨・風がゆるめ。傘が安く、晴れでHPも回復しやすい',rd:.10,rp:2,wc:[-2.5,-1.2,-1.2,0,0,1.2,1.2,2.5],ww:180,wW:.18,wU:.06,lo:20,lc:15,rk:10,ci:[420,640],oi:[110,190],bi:[160,280],si:[800,1200],pr:1,rb:85,sw:[540,900],sd:480,hr:.09},
@@ -19,7 +20,7 @@ const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
 const circ=(x,y,r,c,lw)=>{g.beginPath();g.arc(x,y,r,0,7);if(lw){g.lineWidth=lw;g.strokeStyle=c;g.stroke()}else{g.fillStyle=c;g.fill()}};
 const line=(a,b,c,d,col,w)=>{g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.lineWidth=w;g.strokeStyle=col;g.stroke()};
 const poly=(p,c)=>{g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.fillStyle=c;g.fill()};
-let HALO=false,useStick=false,mstage=0,csel=0,DBG=false; // useStick:棒人間を使う mstage:メニューの段階(0=レベル,1=キャラ) csel:キャラ選択 DBG:当たり判定表示
+let HALO=false,useStick=false,mstage=0,csel=0,asel=0,DBG=false; // useStick:棒人間を使う mstage:メニューの段階(0=レベル,1=キャラ) csel:キャラ選択 DBG:当たり判定表示
 const txt=(s,x,y,c,sz=20,al='left',bl='top')=>{g.font=sz+'px '+FONT;g.textAlign=al;g.textBaseline=bl;if(HALO&&c!='#fff'){g.lineJoin='round';g.lineWidth=Math.max(3,sz/5);g.strokeStyle='rgba(255,255,255,.92)';g.strokeText(s,x,y)}g.fillStyle=c;g.fillText(s,x,y)};
 const rrect=(x,y,w,h,c,lw)=>{g.beginPath();g.roundRect(x,y,w,h,10);if(lw){g.lineWidth=lw;g.strokeStyle=c;g.stroke()}else{g.fillStyle=c;g.fill()}};
 
@@ -36,7 +37,7 @@ const hit=(x,y)=>TB.find(b=>x>=b.x-8&&x<b.x+b.w+8&&y>=b.y-8&&y<b.y+b.h+8);
 cv.addEventListener('pointerdown',e=>{if(!touch){touch=true;fit()}e.preventDefault();const[x,y]=pos(e);
  if(help!==null){if(y>=360&&y<404)q.push(x<250?'left':x>550?'right':'help');return}
  if(scene=='menu'){if(x<115&&y<50){q.push('help');return}
-  if(mstage){if(y>=262&&y<302&&x>250&&x<550)q.push('menu');else[0,1].forEach(i=>{if(y>=135+i*62&&y<185+i*62&&x>250&&x<550){csel=i;q.push('ok')}});return}
+  if(mstage){if(y>=262&&y<302&&x>250&&x<550)q.push('menu');else[0,1].forEach(i=>{if(y>=135+i*62&&y<185+i*62&&x>250&&x<550){if(mstage==1)csel=i;else asel=i;q.push('ok')}});return}
   names.forEach((n,i)=>{if(y>=135+i*62&&y<185+i*62&&x>250&&x<550){sel=i;q.push('ok')}});return}
  if(S.over){q.push(x<W/2?'retry':'menu');return}
  if(S.paused){if(y>=210&&y<270)q.push(x<W/2?'pause':'menu');else if(y>=285&&y<330)q.push('help');return}
@@ -54,7 +55,7 @@ function poll(){const gp=[...(navigator.getGamepads?navigator.getGamepads():[])]
 const inp=()=>{const P=Object.values(pads);return{l:keys.ArrowLeft||pad.l||P.some(d=>d.x-d.ox<-18),r:keys.ArrowRight||pad.r||P.some(d=>d.x-d.ox>18),j:keys.Space||pad.j||jt>0,tl:keys.KeyA||pad.tl||tilt<0,tr:keys.KeyD||pad.tr||tilt>0}};
 
 // ---------- ゲーム ----------
-function newGame(n){const c=LV[n];tilt=0;q.length=0;mstage=0;S={c,n,over:false,f:0,bx:0,sp:[],dist:0,pts:0,wind:0,wt:0,nw:pick(c.wc),cs:90,os:80,bs:150,ss:480,sw:RR(c.sw),sun:0,nt:'',nn:0,
+function newGame(n){const c=LV[n],ar=AREAS[asel];GY=ar.gy;CS=ar.cs;RC=ar.rc;tilt=0;q.length=0;mstage=0;S={c,n,ai:asel,over:false,f:0,bx:0,sp:[],dist:0,pts:0,wind:0,wt:0,nw:pick(c.wc),cs:90,os:80,bs:150,ss:480,sw:RR(c.sw),sun:0,nt:'',nn:0,
  clouds:[],obs:[],stores:[],bentos:[],p:{fc:1,x:150,y:GY,vy:0,jump:false,uo:false,ua:0,uh:MAXU,stress:false,broke:false,heal:false,hp:100,walk:0,slow:0,inv:0}};scene='play';if(touch)notice('画面の左半分や下の黒い余白をタッチして左右に動かす',180)}
 const notice=(t,n=120)=>{S.nt=t;S.nn=n};
 function toggleU(){const p=S.p;if(p.uh<=0){notice('傘が壊れている! コンビニで新しい傘を買おう');return}p.uo=!p.uo;if(!p.uo)tilt=0}
@@ -89,7 +90,7 @@ function step(){
  if(i.j&&!p.jump){p.vy=-13;p.jump=true}
  p.y+=p.vy;if(p.y<GY)p.vy+=.7;else{p.y=GY;p.vy=0;p.jump=false}
  p.walk=mv&&!p.jump?p.walk+(p.slow>0?.1:.25):0;
- const hb=(useStick||!(chB&&chU))?50:58,pr={x:p.x-10,y:p.y-hb,w:20,h:hb}; // 体の当たり判定（キャラの大きさに合わせる）
+ const hb=((useStick||!(chB&&chU))?50:58)*CS,pr={x:p.x-10*CS,y:p.y-hb,w:20*CS,h:hb}; // 体の当たり判定（キャラの大きさに合わせる）
  p.heal=s.sun>0&&!p.uo&&p.hp<100;if(p.heal)p.hp=Math.min(100,p.hp+c.hr);
  if(p.broke)notice('傘が壊れた! コンビニを探せ!',150);
  else if(p.stress&&(s.nn<=0||s.nt.startsWith('傘が風')))notice('傘が風で傷んでいる! 風上に傾けて!',20);
@@ -169,7 +170,7 @@ function drawStick(p){
  if(p.heal){const ph=Math.floor(performance.now()/25)%40;for(let k=0;k<2;k++){const a=(ph+k*20)%40,x=px-16+k*6,y=py-51-a/2;line(x-4,y,x+4,y,'#1e963c',2);line(x,y-4,x,y+4,'#1e963c',2)}}
  if(p.slow>0){circ(px-8,py-3,3,'#64c8ff');circ(px+8,py-5,3,'#64c8ff')}}
 // ---------- 雲・雨・雷（ドット絵風。参考画像の雰囲気に合わせて自動生成） ----------
-const RC=['#8fb3d1','#6a97bd','#a9c2d6'],hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+let RC=['#8fb3d1','#6a97bd','#a9c2d6'];const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 // 雲のドット絵を作る。P=[ベース,中間,ハイライト,影(ディザ),輪郭]
 function mkCloud(P){const cvs=document.createElement('canvas');cvs.width=48;cvs.height=26;const x=cvs.getContext('2d');
  const L=[[8,17,6],[15,14,8],[24,10,9],[33,12,9],[41,16,7],[20,18,7],[30,18,7],[12,19,5],[38,19,5]];
@@ -196,7 +197,7 @@ function drawBolt(b){const f=Math.floor(performance.now()/60)%2,sn=v=>Math.round
 function drawMark(k){const x=k.bolt.pts[k.bolt.pts.length-1][0];g.globalAlpha=Math.floor(k.lw/4)%2?.95:.45;
  rect(x-18,GY-3,36,3,'#ffd21a');rect(x-12,GY-7,24,3,'#ffd21a');rect(x-6,GY-11,12,3,'#ffd21a');g.globalAlpha=1}
 const canopyGeom=p=>{const a=(-90+p.ua*40)*Math.PI/180;
- return(useStick||!(chB&&chU))?{hx:p.x+10,hy:p.y-28,a,r0:30,rim:38,r1:50,hw:28}:{hx:p.x+(CH.hand[0]-CH.bo[0])*CH.f*(p.fc||1),hy:p.y-17+(CH.hand[1]-CH.bo[1])*CH.f,a,r0:26,rim:33,r1:46,hw:32}};
+ return(useStick||!(chB&&chU))?{hx:p.x+10*CS,hy:p.y-28*CS,a,r0:30*CS,rim:38*CS,r1:50*CS,hw:28*CS}:{hx:p.x+(CH.hand[0]-CH.bo[0])*CH.f*(p.fc||1)*CS,hy:p.y+(-17+(CH.hand[1]-CH.bo[1])*CH.f)*CS,a,r0:26*CS,rim:33*CS,r1:46*CS,hw:32*CS}};
 const inCanopy=(p,x,y)=>{const m=canopyGeom(p),dx=x-m.hx,dy=y-m.hy,u=dx*Math.cos(m.a)+dy*Math.sin(m.a),v=-dx*Math.sin(m.a)+dy*Math.cos(m.a);
  return u>=m.r0&&u<=m.r1&&Math.abs(v)<=m.hw*(u<=m.rim?1:(m.r1-u)/(m.r1-m.rim))};
 const splash=(s,x,y,c)=>{for(let i=0;i<3;i++)s.sp.push({x,y,vx:R(-1.5,1.5),vy:-R(1,3),t:12,c})};
@@ -251,18 +252,23 @@ function draw(){
  if(touch&&scene=='play'&&help===null&&S&&!S.over&&!S.paused&&!Object.keys(pads).length){const m=cv.height/DPR-(oy+H*sc);
   if(m>34){g.setTransform(DPR,0,0,DPR,0,0);txt('この黒いところを触って左右に動かせます',cv.width/DPR/2,oy+H*sc+m/2,'#888',16,'center','middle')}}}
 function draw0(){
- if(scene=='menu')return drawMenu();
- const s=S;HALO=!!bgImg;
+ if(scene=='menu'){GY=GY0;CS=1;return drawMenu()}
+ const s=S;bgImg=AREAS[s.ai].img;HALO=!!bgImg;
  if(bgImg)drawBg(s);else{rect(0,0,W,H,s.sun>0?'#b9deff':'#d2e1f0');if(s.sun>0)drawSun(s.f);rect(0,GY,W,H-GY,'#50a050')}
  s.stores.forEach(t=>drawStore(t.x));
  s.obs.forEach(o=>o.k=='r'?rrect(o.x,o.y,o.w,o.h,'#644b32'):(g.fillStyle='#64c8ff',g.beginPath(),g.ellipse(o.x+o.w/2,o.y+4,o.w/2,4,0,0,7),g.fill()));
- s.bentos.forEach(drawBento);if((bgImg&&(useStick||!(chB&&chU)))||s.p.rh>0){g.shadowColor=s.p.rh>0?'rgba(255,60,60,.95)':'rgba(255,255,255,.95)';g.shadowBlur=10}drawPlayer(s.p);g.shadowBlur=0;s.sp.forEach(q=>rect(q.x,q.y,2,2,q.c));s.clouds.forEach(k=>drawCloud(k,s.wind));
- if(DBG){const p=s.p,hb=(useStick||!(chB&&chU))?50:58,m=canopyGeom(p);g.lineWidth=1;g.strokeStyle='#0f0';g.strokeRect(p.x-10,p.y-hb,20,hb);
+ s.bentos.forEach(drawBento);if((bgImg&&(useStick||!(chB&&chU)))||s.p.rh>0){g.shadowColor=s.p.rh>0?'rgba(255,60,60,.95)':'rgba(255,255,255,.95)';g.shadowBlur=10}g.save();g.translate(s.p.x,s.p.y);g.scale(CS,CS);g.translate(-s.p.x,-s.p.y);drawPlayer(s.p);g.restore();g.shadowBlur=0;s.sp.forEach(q=>rect(q.x,q.y,2,2,q.c));s.clouds.forEach(k=>drawCloud(k,s.wind));
+ if(DBG){const p=s.p,hb=((useStick||!(chB&&chU))?50:58)*CS,m=canopyGeom(p);g.lineWidth=1;g.strokeStyle='#0f0';g.strokeRect(p.x-10*CS,p.y-hb,20*CS,hb);
   if(p.uo){const T=(u,v)=>[m.hx+u*Math.cos(m.a)-v*Math.sin(m.a),m.hy+u*Math.sin(m.a)+v*Math.cos(m.a)];g.strokeStyle='#0ff';g.beginPath();[T(m.r0,-m.hw),T(m.rim,-m.hw),T(m.r1,0),T(m.rim,m.hw),T(m.r0,m.hw)].forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.stroke()}
   const sl=s.wind*1.8/8.5;s.clouds.forEach(k=>k.d.forEach(d=>{const l=12+d[2]*3;rect(d[0]+sl*l-1,d[1]+l-1,3,3,'#f0f')}))}
  drawUI(s)}
 // 背景: 同じフォルダの higashi.jpg を横スクロールでループ表示（石垣の上面が地面）。なければ従来の緑の地面
-let bgImg=null;{const im=new Image();im.onload=()=>{bgImg=im};im.src='higashi.jpg'}
+// エリア（背景画像・地面の高さ・キャラの大きさ・雨の色）。画像は index.html と同じフォルダに置く
+const AREAS=[
+ {name:'ひがし茶屋街',file:'higashi.jpg',gy:367,cs:1,rc:['#8fb3d1','#6a97bd','#a9c2d6'],desc:'夜の茶屋街。石垣の上を走ろう'},
+ {name:'金沢駅（鼓門）',file:'KanazawaTrain.jpg',gy:408,cs:.8,rc:['#5f86a8','#4b7699','#7c9db8'],desc:'昼の金沢駅前。新幹線の走る街を走ろう'}];
+AREAS.forEach(a=>{a.img=null;const im=new Image();im.onload=()=>{a.img=im};im.src=a.file});
+let bgImg=null;
 function drawBg(s){const k=H/bgImg.height,iw=bgImg.width*k,x0=-(s.bx%iw);
  for(let x=x0;x<W;x+=iw)g.drawImage(bgImg,Math.floor(x),0,Math.ceil(iw)+1,H);
  if(s.sun>0){g.globalAlpha=.3;rect(0,0,W,GY,'#b9deff');g.globalAlpha=1;drawSun(s.f)}}
@@ -285,6 +291,14 @@ function drawTsuzumi(cx,B){
  rect(cx-80,B-226,160,8,'#5a3a22');
  g.beginPath();for(let i=0;i<=4;i++){const x=cx-52+i*26,y=i%2?B-185:B-218;i?g.lineTo(x,y):g.moveTo(x,y)}g.lineWidth=3;g.strokeStyle='#6b4426';g.stroke();
  rect(cx-100,B-5,200,5,'#b9b2a6')}
+function drawAreas(){
+ AREAS.forEach((a,i)=>{const y=135+i*62,on=i==asel;rrect(250,y,300,50,on?'#fff':'#ebeef5');rrect(250,y,300,50,on?'#3278dc':'#787882',on?4:2);
+  txt((on?'▶ ':'')+a.name,400,y+25,on?'#3278dc':'#787882',22,'center','middle')});
+ rrect(250,262,300,40,'#fff');rrect(250,262,300,40,'#3c3c46',2);txt('◀ キャラ選択に戻る',400,282,'#1e1e1e',18,'center','middle');
+ const a=AREAS[asel];txt(a.desc,400,326,'#1e1e1e',16,'center');
+ const bx=568,by=135,bw=215,bh=a.img?bw*a.img.height/a.img.width:80;g.fillStyle='#fff';g.fillRect(bx-3,by-3,bw+6,bh+6); // 選んだエリアの見本
+ if(a.img)g.drawImage(a.img,bx,by,bw,bh);else txt('読み込み中…',bx+bw/2,by+30,'#787882',16,'center');
+ txt(touch?'タップで決定':'[↑↓]選択  [Enter/Space]決定  [Esc]戻る',400,HEIGHT-32,'#1e1e1e',20,'center')}
 function drawChars(){
  [[chB&&chU?'加賀の子（画像キャラ）':'加賀の子（画像なし→棒人間）'],['棒人間']].forEach(([t],i)=>{const y=135+i*62,on=i==csel;
   rrect(250,y,300,50,on?'#fff':'#ebeef5');rrect(250,y,300,50,on?'#3278dc':'#787882',on?4:2);txt((on?'▶ ':'')+t,400,y+25,on?'#3278dc':'#787882',22,'center','middle')});
@@ -296,9 +310,10 @@ function drawMenu(){
  rect(0,0,W,H,'#d2e1f0');rect(0,GY,W,H-GY,'#50a050');
  if(tzImg){const k=Math.min(230/tzImg.width,280/tzImg.height),w=tzImg.width*k,h=tzImg.height*k;g.drawImage(tzImg,130-w/2,GY+2-h,w,h)}else drawTsuzumi(130,GY);
  txt(tzImg?'金沢駅 鼓門（イラスト: TOWN illust）':'金沢駅 鼓門（イメージ）',130,GY+8,'#1e1e1e',12,'center');
- txt('弁当忘れても傘忘れるな',400,20,'#1e1e1e',48,'center');txt('Forget Lunch, but Not an Umbrella',400,78,'#3c3c46',22,'center');txt(mstage?'キャラクターを選んでください（'+names[sel]+'）':'レベルを選んでください',400,108,'#3c3c46',18,'center');
+ txt('弁当忘れても傘忘れるな',400,20,'#1e1e1e',48,'center');txt('Forget Lunch, but Not an Umbrella',400,78,'#3c3c46',22,'center');txt(['レベルを選んでください','キャラクターを選んでください（'+names[sel]+'）','エリアを選んでください（'+names[sel]+'・'+(csel?'棒人間':'加賀の子')+'）'][mstage],400,108,'#3c3c46',18,'center');
  rrect(10,10,96,30,'#fff');rrect(10,10,96,30,'#3c3c46',2);txt(touch?'遊び方':'遊び方 [H]',58,25,'#1e1e1e',14,'center','middle');
- if(mstage){drawChars();return}
+ if(mstage==1){drawChars();return}
+ if(mstage==2){drawAreas();return}
  names.forEach((n,i)=>{const y=135+i*62,on=i==sel;rrect(250,y,300,50,on?'#fff':'#ebeef5');rrect(250,y,300,50,on?LC[n]:'#787882',on?4:2);
   txt((on?'▶ ':'')+n,400,y+25,on?LC[n]:'#787882',32,'center','middle')});
  if(qrc){g.imageSmoothingEnabled=false;g.drawImage(qrc,675-qrc.width/2,135);g.imageSmoothingEnabled=true;txt('スマホ・タブレットで読み取り',675,135+qrc.height+3,'#1e1e1e',12,'center')}
@@ -307,10 +322,11 @@ function drawMenu(){
 function menuStep(){while(q.length){const e=q.shift();
  if(help!==null){helpEv(e);continue}
  if(e=='help'){help=0;continue}
- if(mstage){ // キャラクター選択
-  if(e=='up'||e=='down'||e=='left'||e=='right')csel=1-csel;
-  else if(e=='menu'||e=='pause')mstage=0;
-  else if(e=='ok'){useStick=csel==1;newGame(names[sel]);return}
+ if(mstage){ // 1=キャラ選択 2=エリア選択
+  const mv=e=='up'||e=='down'||e=='left'||e=='right';
+  if(e=='menu'||e=='pause')mstage--;
+  else if(mstage==1){if(mv)csel=1-csel;else if(e=='ok')mstage=2}
+  else{if(mv)asel=1-asel;else if(e=='ok'){useStick=csel==1;newGame(names[sel]);return}}
   continue}
  if(e=='up')sel=(sel+names.length-1)%names.length;else if(e=='down')sel=(sel+1)%names.length;else if(e=='ok')mstage=1}}
 
@@ -332,11 +348,11 @@ const HELP=[
  sc:()=>{drawSun(Math.floor(performance.now()/16));drawPlayer(fp({x:260,heal:true}));txt('傘を閉じてHP回復',260,GY-135,'#1e963c',24,'center')}}];
 function wrapTxt(s,x,y,w,sz){g.font=sz+'px '+FONT;let l='';for(const ch of s){if(ch=='\n'||g.measureText(l+ch).width>w){txt(l,x,y,'#1e1e1e',sz);y+=sz*1.55;l=ch=='\n'?'':ch;g.font=sz+'px '+FONT}else l+=ch}txt(l,x,y,'#1e1e1e',sz)}
 function helpEv(e){if(e=='left')help=Math.max(0,help-1);else if(e=='right')help=Math.min(HELP.length-1,help+1);else if(['pause','ok','help','menu','retry'].includes(e))help=null}
-function drawHelp(){const P=HELP[help];
+function drawHelp(){const P=HELP[help],og=GY;GY=GY0;
  g.globalAlpha=.6;rect(0,0,W,H,'#000');g.globalAlpha=1;rrect(50,20,700,410,'#fff');rrect(50,20,700,410,'#3c3c46',3);
  txt('遊び方  ('+(help+1)+'/'+HELP.length+')',80,34,'#787882',20);txt(P.t,80,62,'#3278dc',30);
  g.save();g.beginPath();g.rect(80,112,290,206);g.clip();g.translate(80,112);g.scale(.5,.5);g.translate(0,-10);
- rect(0,10,580,412,P.bg);rect(0,GY,580,40,'#50a050');P.sc();g.restore();
+ rect(0,10,580,412,P.bg);rect(0,GY,580,40,'#50a050');P.sc();g.restore();GY=og;
  g.lineWidth=2;g.strokeStyle='#3c3c46';g.strokeRect(80,112,290,206);
  wrapTxt(P.s(),395,116,330,18);
  [['◀ 前へ',100,140,help>0],['閉じる',325,150,1],['次へ ▶',560,140,help<HELP.length-1]].forEach(([t,x,w,on])=>{rrect(x,360,w,44,on?'#fff':'#ebeef5');rrect(x,360,w,44,on?'#3c3c46':'#c8c8cd',2);txt(t,x+w/2,382,on?'#1e1e1e':'#aaa',20,'center','middle')});
